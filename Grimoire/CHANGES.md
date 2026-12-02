@@ -4,6 +4,14 @@ Kiln mod (C#, id `grimoire`) that keeps spells and arrows out of the backpack in
 
 It was the spellbook of Better Spells (3.3.0-dev.1 to dev.11, 23 and 24 Nov 2026); that history, with what was found in game, is in `..\Better Spells\CHANGES.md`.
 
+## 1.2.6 (not uploaded, experiment)
+
+- **Zero Backpack Slots (Experimental)**, off by default, in the F3 window under Mod Enabled and on the mod's page (`zeroSlot`). On, the equipped spell or arrows stay in the grimoire's storage: a pick with nothing equipped is `Items.Equip` from the storage cell (the only zero-slot route Kiln's dev named on GitHub issue 139); a pick while one is equipped in the storage swaps the two storage cells; a stack equipped in the backpack (the classic way) is unequipped where it lies and filed back first. Moves and equips only, nothing created or destroyed. Host or solo only: joined players keep the backpack slot (their setting is not sent).
+- The item equipped from the storage is kept with the character (`CharacterData.Carried`, `zero-slot-spells` / `zero-slot-arrows`) and equipped from the storage again when the storage is restored after a load and nothing is equipped.
+- If the slot empties while that stack is still in its storage cell, the game dropped the selection: it is logged (`zero-slot: the slot emptied, but …`), a toast says so, and it is not equipped again until the player picks it (no loop).
+- Turned off again: the next pick unequips the storage stack and goes back to the backpack way.
+- Unverified in game: casting from the storage cell, the count going down, running out to the next entry, HUD snap-back to a backpack spell, the choice after a reload. Installed 2 Dec 2026 with the game closed, test pending.
+
 ## 1.2.5 (not uploaded)
 
 - **Diagnostic logging removed**: 1.2.4's HUD pick trace is gone, so the code is 1.2.3's again. With Kiln 0.2.0-dev.32.10 and Enshrouded Patch #2, 1.2.4 worked in game (HUD lists shown, picks go through, no errors; 2 Dec 2026), so the trace is no longer needed.

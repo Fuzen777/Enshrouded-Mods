@@ -48,6 +48,13 @@ internal sealed class Book : IDisposable
         public List<uint> Items { get; set; } = new List<uint>();
     }
 
+    // Zero Backpack Slots (experimental): the item last equipped from the storage, kept with the character so it can be equipped
+    // from the storage again after a reload.
+    public sealed class ZeroSlotData
+    {
+        public uint Item { get; set; }
+    }
+
     // What the screen and the HUD list draw, as the server last saw it (they are drawn on other threads). Names are looked up where
     // it is drawn, in that game's language.
     private sealed record Entry(uint Item, int Stored, bool Equipped, int EquippedCount)
@@ -98,6 +105,10 @@ internal sealed class Book : IDisposable
         // Bumped at every change of the slot; the settling waits until it stays the same for SettleDelay.
         public int SlotChanges;
         public int RefreshQueued;
+        // Zero Backpack Slots: the storage cell the slot was equipped from, and an item whose selection the game dropped while it was
+        // still in that cell (not equipped from the storage again until the player picks it).
+        public SlotId? ZeroSlotCell;
+        public uint Dropped;
     }
 
     private readonly Mod _mod;
@@ -108,6 +119,7 @@ internal sealed class Book : IDisposable
     private readonly Func<bool> _enabled;
     private readonly Func<bool> _hideOthers;
     private readonly Func<EntityId, (bool Enabled, int Limit)> _prefs;
+    private readonly Func<EntityId, bool> _zeroSlot;
     private PlayerStorage? _storage;
     private AmmoListProvider? _rows;
     private IDisposable? _clicks;
@@ -123,8 +135,9 @@ internal sealed class Book : IDisposable
     private static readonly ConcurrentDictionary<uint, string> Names = new ConcurrentDictionary<uint, string>();
 
     public Book(Mod mod, BookKind kind, byte index, GrimoireNet net, Func<int> limit, Func<bool> enabled, Func<bool> hideOthers,
-        Func<EntityId, (bool Enabled, int Limit)> prefs)
+        Func<EntityId, (bool Enabled, int Limit)> prefs, Func<EntityId, bool> zeroSlot)
     {
+        _zeroSlot = zeroSlot;
         _mod = mod;
         _kind = kind;
         _index = index;
@@ -634,6 +647,18 @@ internal sealed class Book : IDisposable
             Log.Info($"{Tag} ({why}): {name} is not in the grimoire");
             return;
         }
+        if (ZeroSlot(player))
+        {
+            await EquipZeroSlot(player, storage, item, equipped, why);
+            return;
+        }
+        if (equipped != null && equipped.InStorage)
+        {
+            // Left equipped in the storage by Zero Backpack Slots, now off: taken off (the game's unequip), then as for an empty slot.
+            EquipResult off = await Items.Unequip(player, _kind.Slot);
+            Log.Info($"{Tag} ({why}): {ItemName(equipped.Stack.Item)} x{equipped.Stack.Count}, equipped in the storage, unequipped -> {off}; now {Where(Equipped(player, storage))}");
+            equipped = Equipped(player, storage);
+        }
         if (equipped != null && !equipped.InBackpack)
         {
             Log.Info($"{Tag} ({why}): the equipped {ItemName(equipped.Stack.Item)} is still outside the backpack ({Where(equipped)}); nothing is swapped");
@@ -759,6 +784,145 @@ internal sealed class Book : IDisposable
     private bool Kept(EntityId player, PlayerStorage storage, uint item) =>
         Order(player).Items.Contains(item) || Stored(player, storage).Any(s => s.Stack.Item.Value == item);
 
+    // Zero Backpack Slots (experimental, 1.2.6, off by default) ---------------------------------------------------------------
+    // Kiln's dev (GitHub issue 139): with nothing equipped, Items.Equip from a storage cell selects the stack where it lies, in the
+    // storage, and the game's debit reads the selected cell directly (Kiln docs/re/player-storage.md R4). Not yet seen in a real game:
+    // casting from it, using it up, cycling, and the choice after a reload. Every step is a plain move or equip, as in the classic way.
+
+    private bool ZeroSlot(EntityId player) => _zeroSlot(player);
+
+    private ZeroSlotData Remembered(EntityId player) => CharacterData.Carried.Get<ZeroSlotData>(player, "zero-slot-" + _kind.StorageKey);
+
+    // - Equipped in the storage already: a swap from the storage (the picked stack takes the equipped one's cell, the old one the
+    //   picked one's), both stay in the storage.
+    // - Equipped in the backpack (the classic way, or the player's own): unequipped where it lies.
+    // - Then, with nothing equipped: every loose grimoire stack goes into the storage, and the picked one is equipped there.
+    private async Task EquipZeroSlot(EntityId player, PlayerStorage storage, uint item, EquippedStack? equipped, string why)
+    {
+        string name = ItemName(new ItemId(item));
+        lock (_stepsGate)
+        {
+            StateOfLocked(player).Dropped = 0;
+        }
+        if (equipped != null && equipped.InStorage)
+        {
+            await FileLoose(player, storage, why);
+            StoredStack? stored = Stored(player, storage).FirstOrDefault(s => s.Stack.Item.Value == item);
+            if (stored == null)
+            {
+                Log.Info($"{Tag} ({why}) zero-slot: {name} is no longer in the grimoire");
+                return;
+            }
+            EquipResult swapped = await Items.Equip(player, stored.Stack.Slot, _kind.Slot, EquipOptions.None, stored.Stack.ItemEntity);
+            EquippedStack? now = Equipped(player, storage);
+            Log.Info($"{Tag} ({why}) zero-slot: {name} x{stored.Stack.Count} in slot {stored.Index} swapped with {ItemName(equipped.Stack.Item)} in the storage -> {swapped}; now in {Where(now)}");
+            AfterZeroSlotEquip(player, item, name, swapped, now);
+            await FileLoose(player, storage, why);
+            return;
+        }
+        if (equipped != null)
+        {
+            if (!equipped.InBackpack)
+            {
+                Log.Info($"{Tag} ({why}) zero-slot: the equipped {ItemName(equipped.Stack.Item)} is outside the backpack ({Where(equipped)}); nothing is swapped");
+                Toast(player, "Grimoire: Free A Backpack Slot To Switch", ToastKind.Info, 4);
+                return;
+            }
+            EquipResult off = await Items.Unequip(player, _kind.Slot);
+            EquippedStack? after = Equipped(player, storage);
+            Log.Info($"{Tag} ({why}) zero-slot: {ItemName(equipped.Stack.Item)} x{equipped.Stack.Count} unequipped where it lies ({equipped.Stack.Slot}) -> {off}; now {Where(after)}");
+            if (!off.Ok || after != null)
+            {
+                Toast(player, $"Grimoire: {name} Not Equipped", ToastKind.Info, 3);
+                return;
+            }
+        }
+        await FileLoose(player, storage, why);
+        await EquipFromStorage(player, storage, item, why);
+    }
+
+    // Nothing is equipped: the stored stack of the item is equipped where it lies, in the storage.
+    private async Task EquipFromStorage(EntityId player, PlayerStorage storage, uint item, string why)
+    {
+        string name = ItemName(new ItemId(item));
+        StoredStack? stored = Stored(player, storage).FirstOrDefault(s => s.Stack.Item.Value == item);
+        if (stored == null)
+        {
+            Log.Info($"{Tag} ({why}) zero-slot: {name} is not in the grimoire");
+            return;
+        }
+        EquipResult on = await Items.Equip(player, stored.Stack.Slot, _kind.Slot, EquipOptions.None, stored.Stack.ItemEntity);
+        EquippedStack? now = Equipped(player, storage);
+        Log.Info($"{Tag} ({why}) zero-slot: {name} x{stored.Stack.Count} in slot {stored.Index} ({stored.Stack.Slot}) equipped from the storage -> {on}; now in {Where(now)}");
+        AfterZeroSlotEquip(player, item, name, on, now);
+    }
+
+    private void AfterZeroSlotEquip(EntityId player, uint item, string name, EquipResult result, EquippedStack? now)
+    {
+        if (!result.Ok)
+        {
+            Toast(player, $"Grimoire: {name} Not Equipped ({result.Reason})", ToastKind.Error, 4);
+            return;
+        }
+        if (now == null || now.Stack.Item.Value != item)
+        {
+            Log.Warn($"{Tag} zero-slot: {name} reported equipped, but the slot holds {Where(now)}");
+            return;
+        }
+        if (!now.InStorage)
+        {
+            Log.Warn($"{Tag} zero-slot: {name} was equipped, but it landed outside the storage ({Where(now)})");
+            return;
+        }
+        lock (_stepsGate)
+        {
+            StateOfLocked(player).ZeroSlotCell = now.Stack.Slot;
+        }
+        Remembered(player).Item = item;
+    }
+
+    // The slot emptied while the stack it was equipped from is still in that storage cell: the game let go of it (not used up). Logged
+    // and shown; it is not equipped from the storage again until the player picks it, so a game that keeps dropping it doesn't loop.
+    private bool DroppedInStorage(EntityId player, PlayerStorage storage, uint item)
+    {
+        SlotId? cell = StateOf(player).ZeroSlotCell;
+        StoredStack? still = cell is { } at ? Stored(player, storage).FirstOrDefault(s => s.Stack.Slot == at && s.Stack.Item.Value == item) : null;
+        if (still == null)
+        {
+            return false;
+        }
+        Log.Warn($"{Tag} zero-slot: the slot emptied, but {ItemName(new ItemId(item))} x{still.Stack.Count} is still in storage slot {still.Index}: the game dropped the selection");
+        lock (_stepsGate)
+        {
+            StateOfLocked(player).Dropped = item;
+        }
+        Toast(player, $"Grimoire: The Game Unequipped {ItemName(new ItemId(item))}", ToastKind.Info, 5);
+        return true;
+    }
+
+    // Nothing equipped and the player is done switching: loose grimoire stacks go into the storage, then the item the slot held last
+    // (or the one kept with the character, after a reload) is equipped from the storage, unless the game dropped it.
+    private async Task SettleZeroSlot(EntityId player, PlayerStorage storage)
+    {
+        await FileLoose(player, storage, "settled");
+        uint last;
+        uint dropped;
+        lock (_stepsGate)
+        {
+            PlayerState state = StateOfLocked(player);
+            last = state.LastEmptied;
+            dropped = state.Dropped;
+        }
+        var stored = Stored(player, storage).Select(s => s.Stack.Item.Value).ToHashSet();
+        uint remembered = Remembered(player).Item;
+        uint item = stored.Contains(last) ? last : stored.Contains(remembered) ? remembered : 0;
+        if (item == 0 || item == dropped)
+        {
+            return;
+        }
+        await EquipFromStorage(player, storage, item, item == last ? "settled" : "settled, remembered");
+    }
+
     // Brings back what 0.1.0 to 0.1.2 left in an Equipment page: an equipped stack there is unequipped into the backpack (the game's own
     // unequip, a move) and equipped again where it landed; a stack there that isn't equipped goes into the storage.
     private async Task Secure(EntityId player, PlayerStorage storage, string why)
@@ -802,6 +966,10 @@ internal sealed class Book : IDisposable
         {
             return; // taken off, not used up
         }
+        if (ZeroSlot(player) && DroppedInStorage(player, storage, item))
+        {
+            return; // the game let go of a stack still in the storage: not used up
+        }
         var available = Stored(player, storage).Select(s => s.Stack.Item.Value).ToHashSet();
         uint? next = GrimoireRules.NextAfter(shownBefore, item, available);
         Log.Info($"{Tag}: {ItemName(new ItemId(item))} ran out; next {(next is { } n ? ItemName(new ItemId(n)) : "nothing")}");
@@ -824,6 +992,11 @@ internal sealed class Book : IDisposable
             return;
         }
         await Secure(player, storage, "settled");
+        if (ZeroSlot(player) && Equipped(player, storage) == null)
+        {
+            await SettleZeroSlot(player, storage);
+            return;
+        }
         if (Equipped(player, storage) == null)
         {
             List<InventorySlot> loose = Loose(player, storage, null);
@@ -1041,6 +1214,11 @@ internal sealed class Book : IDisposable
         EquippedStack? equipped = Equipped(player, storage);
         // The equipped stack is the grimoire's when the grimoire keeps its item (in the order or stored); else it is the player's own.
         uint bookEquipped = equipped != null && Kept(player, storage, equipped.Stack.Item.Value) ? equipped.Stack.Item.Value : 0;
+        // Equipped in the storage (Zero Backpack Slots): counted as the equipped stack, not as stored, as one in the backpack is.
+        if (equipped != null && equipped.InStorage && bookEquipped != 0)
+        {
+            counts[bookEquipped] = Math.Max(0, counts.GetValueOrDefault(bookEquipped) - equipped.Stack.Count);
+        }
         var present = new List<uint>(stored.Select(s => s.Stack.Item.Value));
         if (bookEquipped != 0)
         {

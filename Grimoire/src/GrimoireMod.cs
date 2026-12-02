@@ -50,9 +50,9 @@ public sealed class GrimoireMod : Mod
         _books = new[]
         {
             new Book(this, BookKind.Spells, SpellsTab, net, () => Setting(GrimoireSettings.SpellSlotsKey, GrimoireRules.DefaultSlots), () => Enabled,
-                () => HideOthers, player => PrefsOf(player, BookKind.Spells)),
+                () => HideOthers, player => PrefsOf(player, BookKind.Spells), ZeroSlotFor),
             new Book(this, BookKind.Arrows, ArrowsTab, net, () => Setting(GrimoireSettings.ArrowSlotsKey, GrimoireRules.DefaultSlots), () => Enabled,
-                () => HideOthers, player => PrefsOf(player, BookKind.Arrows)),
+                () => HideOthers, player => PrefsOf(player, BookKind.Arrows), ZeroSlotFor),
         };
         Book[] books = _books;
         net.Handle(
@@ -298,6 +298,10 @@ public sealed class GrimoireMod : Mod
 
     private bool HideOthers => _settings?.Value.HideOthers ?? true;
 
+    // Zero Backpack Slots (experimental, 1.2.6): only for the host's own player, whose setting it is. Joined players keep the backpack
+    // slot (their games don't send this setting).
+    private bool ZeroSlotFor(EntityId player) => (_settings?.Value.ZeroSlot ?? false) && GrimoireNet.IsLocal(player);
+
     // A number setting as the file holds it, inside its range (any thread).
     private int Setting(string key, int fallback)
     {
@@ -365,7 +369,7 @@ public sealed class GrimoireMod : Mod
         {
             return;
         }
-        float settingsHeight = ui.MeasureText("X").Height * 6f;
+        float settingsHeight = ui.MeasureText("X").Height * 7.5f;
         int pending = Volatile.Read(ref _pendingTab);
         if (ui.BeginTabBar("##books"))
         {
@@ -396,6 +400,12 @@ public sealed class GrimoireMod : Mod
             Change(GrimoireSettings.EnabledKey, enabled);
         }
         ui.Tooltip("Off: the game's own spell and arrow lists. The grimoire keeps what it holds.");
+        bool zeroSlot = _settings?.Value.ZeroSlot ?? false;
+        if (ui.Checkbox("Zero Backpack Slots (Experimental)", ref zeroSlot))
+        {
+            Change(GrimoireSettings.ZeroSlotKey, zeroSlot);
+        }
+        ui.Tooltip("The equipped spell or arrows stay in the grimoire instead of a backpack slot. Being tested: whether the game casts, uses up and keeps it after a reload. Host or solo only.");
         BookKind kind = books[Math.Clamp(_shownTab, 0, books.Length - 1)].Kind;
         int slots = Setting(kind.SlotsKey, GrimoireRules.DefaultSlots);
         if (ui.Slider($"{kind.Singular} Slots", ref slots, GrimoireRules.MinSlots, GrimoireRules.MaxSlots))
