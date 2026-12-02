@@ -88,9 +88,12 @@ public static class CropPlanner
     /// <summary>The parts a perennial's ripe stage has and a one-shot crop's hasn't, besides the refill itself (copied from the hazelnut bush).</summary>
     public static readonly string[] RefillParts =
     {
-        "InteractionLock", "ClientInteractionLock", "InteractionOfferRuntime", "ClientInteractionOffer",
+        "InteractionLock", "InteractionOfferRuntime", "ClientInteractionOffer",
         "InventorySetup", "InventorySetupInit", "InventorySetupOverwrite", "InventoryCraftingStock",
     };
+
+    /// <summary>Refill parts copied only when the hazelnut bush still has them: Patch #2 (game 1.0.2.0) dropped ClientInteractionLock from the perennials.</summary>
+    public static readonly string[] OptionalRefillParts = { "ClientInteractionLock" };
 
     /// <summary>What destroys a one-shot crop when it is looted.</summary>
     public static readonly string[] DestroyParts =
@@ -150,6 +153,7 @@ public static class CropPlanner
             .OrderBy(n => n, StringComparer.Ordinal)
             .ToList();
         var patchedStages = new HashSet<Guid>();
+        Func<uint, Guid?> itemsByRuntimeId = ItemsByRuntimeId(read);
 
         foreach (string rootName in roots)
         {
@@ -235,7 +239,7 @@ public static class CropPlanner
             List<(Guid Item, long Count)> yield;
             try
             {
-                yield = Harvest(read, stage.Value);
+                yield = Harvest(read, stage.Value, itemsByRuntimeId);
             }
             catch (UnsupportedHarvestException unsupported)
             {
@@ -253,7 +257,7 @@ public static class CropPlanner
                     patch.RemoveComponents.Add(part);
                 }
             }
-            foreach (string part in RefillParts)
+            foreach (string part in RefillParts.Concat(OptionalRefillParts.Where(p => Component(hazelnut.Value, p) != null)))
             {
                 patch.CopyComponents[part] = hazelnut.ResourceId;
             }
@@ -278,8 +282,9 @@ public static class CropPlanner
     }
 
     /// <summary>What one harvest of a one-shot crop gives: its default inventory (every stack certain, the highest count), or its single pickup drop.</summary>
-    public static List<(Guid Item, long Count)> Harvest(Func<string, GameRecord?> read, JsonElement stage)
+    public static List<(Guid Item, long Count)> Harvest(Func<string, GameRecord?> read, JsonElement stage, Func<uint, Guid?>? itemsByRuntimeId = null)
     {
+        itemsByRuntimeId ??= ItemsByRuntimeId(read);
         var counts = new Dictionary<Guid, long>();
         var order = new List<Guid>();
         void Add(Guid item, long count)
@@ -315,10 +320,18 @@ public static class CropPlanner
             }
             Guid? item = Reference(drops[0], "item");
             if (item == null && Reference(drops[0], "entity") is Guid pickupGuid
-                && read($"resource:{pickupGuid:D}/{TemplateType}/0") is GameRecord pickup
-                && Component(pickup.Value, "PickupItem") is JsonElement pickupItem)
+                && read($"resource:{pickupGuid:D}/{TemplateType}/0") is GameRecord pickup)
             {
-                item = Reference(pickupItem, "item");
+                if (Component(pickup.Value, "PickupItem") is JsonElement pickupItem)
+                {
+                    item = Reference(pickupItem, "item");
+                }
+                // Patch #2 (game 1.0.2.0) replaced the pickup's PickupItem with RuntimePickupItem, which names the item by its numeric id.
+                if (item == null && Component(pickup.Value, "RuntimePickupItem") is JsonElement runtimePickup
+                    && runtimePickup.TryGetProperty("data", out JsonElement pickupData) && Int(pickupData, "itemId") is long itemId && itemId != 0)
+                {
+                    item = itemsByRuntimeId((uint)itemId);
+                }
             }
             long stack = Int(drops[0], "stackAmount");
             long times = Math.Max(1, Int(node, "numberOfDrops"));
@@ -446,6 +459,41 @@ public static class CropPlanner
         {
             throw new InvalidOperationException($"the game's perennial {templateName} has no {type} any more");
         }
+    }
+
+    /// <summary>Finds an item by the game's numeric item id (FNV-1a-32 of its GUID's bytes). The list of every item is read once, at the first lookup.</summary>
+    public static Func<uint, Guid?> ItemsByRuntimeId(Func<string, GameRecord?> read)
+    {
+        Dictionary<uint, Guid>? items = null;
+        return itemId =>
+        {
+            if (items == null)
+            {
+                items = new Dictionary<uint, Guid>();
+                if (read("names:resources/" + ItemType) is GameRecord list
+                    && list.Value.TryGetProperty("resources", out JsonElement resources) && resources.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement resource in resources.EnumerateArray())
+                    {
+                        if (Reference(resource, "resourceId") is Guid guid)
+                        {
+                            items.TryAdd(RuntimeItemId(guid), guid);
+                        }
+                    }
+                }
+            }
+            return items.TryGetValue(itemId, out Guid found) ? found : null;
+        };
+    }
+
+    private static uint RuntimeItemId(Guid guid)
+    {
+        uint hash = 2166136261;
+        foreach (byte b in guid.ToByteArray())
+        {
+            hash = unchecked((hash ^ b) * 16777619);
+        }
+        return hash;
     }
 
     private static long Int(JsonElement element, string member)
