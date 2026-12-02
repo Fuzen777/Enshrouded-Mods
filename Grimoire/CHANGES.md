@@ -4,6 +4,11 @@ Kiln mod (C#, id `grimoire`) that keeps spells and arrows out of the backpack in
 
 It was the spellbook of Better Spells (3.3.0-dev.1 to dev.11, 23 and 24 Nov 2026); that history, with what was found in game, is in `..\Better Spells\CHANGES.md`.
 
+## 1.2.5 (not uploaded)
+
+- **Diagnostic logging removed**: 1.2.4's HUD pick trace is gone, so the code is 1.2.3's again. With Kiln 0.2.0-dev.32.10 and Enshrouded Patch #2, 1.2.4 worked in game (HUD lists shown, picks go through, no errors; 2 Dec 2026), so the trace is no longer needed.
+- `Changelog.mdbbcode`: 1.2.3 was never uploaded, so its entry is now headed 1.2.5. The Dist archive contains this build.
+
 ## 1.2.4 (diagnostic build)
 
 - For two seconds after each Grimoire spell pick in the HUD, kiln.log records the pick, solo equipment changes and book updates, and every spell list returned to Kiln. Each line includes a sequence number, pick number, and milliseconds since the pick.
