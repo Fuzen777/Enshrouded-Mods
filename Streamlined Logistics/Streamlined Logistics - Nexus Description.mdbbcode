@@ -77,8 +77,8 @@ The F2 menu offers :
 
 ### Quick Deposit
 
-- Inside a base, press **Sort Inventory twice** (G by default, or LT + X) or use a **Quick Stack Station**, and your backpack empties into the base's chests.
-- The **Quick Deposit button** in the window sends your backpack to your linked chests, wherever you are.
+- Press **Sort Inventory twice** (G by default, or LT + X), or the **Quick Deposit button** in the window, and your backpack empties into your linked chests, wherever you are.
+- A **Quick Stack Station** empties it into its own base's chests, or into your linked chests when no chest there takes deposits.
 - **Auto Quick Deposit** (optional): when loot leaves fewer free slots in your backpack than Auto Deposit Free Slots (5 by default), a quick deposit runs by itself (at most every 10 seconds), so several items looted at once don't spill into your hotbar. Only looting triggers it, not taking from your own chests or crafting.
 - Existing stacks are topped up first, then items go to a chest named for their category, then to a chest that already holds them.
 - Never touched: your hotbars, what you wear, your favorites, chests named with **--**, and Magic Chests with Receive Quick Stacking turned off.
@@ -139,7 +139,7 @@ Only Magic Chests are offered for linking by default. Turn on **Link Regular Che
 ### Controls in the game's own screens
 
 - **Shift + RMB** on a slot (or **L3** on the selected slot with a controller) marks or unmarks its item as a favorite.
-- **Sort Inventory twice** (G G) inside a base: Quick Deposit.
+- **Sort Inventory twice** (G G): Quick Deposit.
 
 ### Setting up sorted storage
 

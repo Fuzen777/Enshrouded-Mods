@@ -46,12 +46,8 @@ public sealed class ChestSettings
     public bool FavoritesInGameScreens { get; set; } = true;
 
     [ConfigKey("quickDeposit")]
-    [Comment("Quick Deposit. On: inside a base, Sort Inventory pressed twice (G by default) or a Quick Stack Station puts your backpack's items into the base's chests: stacks the chests already hold are topped up, and the rest goes to a chest named for its category or already holding the item. Stays off while the Greeneye Quick Deposit mod runs.")]
+    [Comment("Quick Deposit. On: Sort Inventory pressed twice (G by default) puts your backpack's items into your linked chests, wherever you are, and a Quick Stack Station into its base's chests (into your linked chests when none there takes deposits): stacks the chests already hold are topped up, and the rest goes to a chest named for its category or already holding the item. Stays off while the Greeneye Quick Deposit mod runs.")]
     public bool QuickDeposit { get; set; } = true;
-
-    [ConfigKey("quickDepositOutsideBase")]
-    [Comment("Quick Deposit Outside A Base. Off: Quick Deposit only works inside a base. On: outside a base it puts your items into your linked chests instead, by the same rules.")]
-    public bool QuickDepositOutsideBase { get; set; }
 
     [ConfigKey("depositReportInChat")]
     [Comment("Deposit Report In Chat. On: after a quick deposit, your chat says which chest got what and what stayed. The same is always written to quick-deposit-report.txt.")]
@@ -62,7 +58,7 @@ public sealed class ChestSettings
     public bool AutoSalvage { get; set; }
 
     [ConfigKey("autoQuickDeposit")]
-    [Comment("Auto Quick Deposit. On: when looting leaves fewer free backpack slots than Auto Deposit Free Slots (taking an item lying in the world, harvesting, looting a container in the world), a quick deposit runs by itself, by the same rules. Taking from your own storage chests and crafting never start it. Outside a base it needs Quick Deposit Outside A Base.")]
+    [Comment("Auto Quick Deposit. On: when looting leaves fewer free backpack slots than Auto Deposit Free Slots (taking an item lying in the world, harvesting, looting a container in the world), a quick deposit runs by itself, by the same rules. Taking from your own storage chests and crafting never start it.")]
     public bool AutoQuickDeposit { get; set; }
 
     [ConfigKey("autoDepositFreeSlots")]

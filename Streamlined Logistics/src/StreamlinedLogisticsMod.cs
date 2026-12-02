@@ -476,7 +476,7 @@ public sealed class StreamlinedLogisticsMod : Mod
             if (_stationDepositAtTick != 0 && Environment.TickCount64 >= _stationDepositAtTick)
             {
                 _stationDepositAtTick = 0;
-                Post(() => QuickDeposit("Quick Stack Station"));
+                Post(() => QuickDeposit("Quick Stack Station", baseFirst: true));
             }
             SalvageLootSoon();
             SyncChestButton();
@@ -2867,13 +2867,11 @@ public sealed class StreamlinedLogisticsMod : Mod
             "A favorite's slot is gold in the game's own inventory and chest screens. (Shift + RMB or L3 on a slot there always marks or unmarks it.)");
         ui.Separator("Quick Deposit");
         SettingToggle(ui, "quickDeposit", "Quick Deposit", settings.QuickDeposit,
-            "Inside a base, Sort Inventory pressed twice (G) or a Quick Stack Station puts your backpack's items into the base's chests.");
-        SettingToggle(ui, "quickDepositOutsideBase", "Quick Deposit Outside A Base", settings.QuickDepositOutsideBase,
-            "Outside a base, Sort Inventory pressed twice puts your items into your linked chests instead, by the same rules.");
+            "Sort Inventory pressed twice (G) puts your backpack's items into your linked chests, wherever you are.\nA Quick Stack Station puts them into its base's chests, or into your linked chests when none there takes deposits.");
         SettingToggle(ui, "depositReportInChat", "Deposit Report In Chat", settings.DepositReportInChat,
             "After a quick deposit, your chat says which chest got what and what stayed.");
         SettingToggle(ui, "autoQuickDeposit", "Auto Quick Deposit", settings.AutoQuickDeposit,
-            "When looting leaves fewer free backpack slots than Auto Deposit Free Slots, a quick deposit runs by itself (taking from your chests and crafting never start it).\nOutside a base it needs Quick Deposit Outside A Base.");
+            "When looting leaves fewer free backpack slots than Auto Deposit Free Slots, a quick deposit runs by itself (taking from your chests and crafting never start it).");
         SettingSlider(ui, "autoDepositFreeSlots", "Auto Deposit Free Slots", settings.AutoDepositFreeSlots, ChestRules.MinAutoDepositFreeSlots, ChestRules.MaxAutoDepositFreeSlots,
             "Auto Quick Deposit runs when fewer backpack slots than this are free, so several items arriving at once don't spill into the hotbar.\n1: only when the backpack is full.");
         SettingChoice(ui, "autoNameChests", "Auto-Name Chests", settings.AutoNameChests, ChestRules.AutoNameChoices,
@@ -3549,7 +3547,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         return Task.CompletedTask;
     }
 
-    // ---- Quick Deposit: G twice with the inventory open inside a base, or a Quick Stack Station. ----
+    // ---- Quick Deposit: G twice with the inventory open, or a Quick Stack Station. ----
     // Each backpack stack first tops up the stacks of its item that the base's chests already hold, and what is left goes to a chest
     // named for the item's category, else to a chest that already holds the item. What no chest asks for stays in the backpack.
     // The hotbar, worn things, favorites and chests named with -- in front are never touched.
@@ -4007,9 +4005,11 @@ public sealed class StreamlinedLogisticsMod : Mod
         _stationDepositAtTick = Environment.TickCount64 + StationSettleMilliseconds;
     }
 
-    // From the inventory (Sort Inventory twice) and a Quick Stack Station the items go to the chests of the base the player
-    // stands in. From this mod's own screen they always go to the linked chests, in a base or not: the screen is about them.
-    private async Task QuickDeposit(string trigger, bool alwaysIntoLinkedChests = false, bool quiet = false)
+    // Every quick deposit goes to the linked chests, wherever the player stands (up to 1.2.2, Sort Inventory twice and Auto Quick
+    // Deposit went to the chests of the base the player stood in, and found none in a base without storage chests). Only a
+    // Quick Stack Station (baseFirst) puts the items into its own base's chests, and into the linked chests when that base has
+    // none that takes deposits.
+    private async Task QuickDeposit(string trigger, bool baseFirst = false, bool quiet = false)
     {
         EntityId player = Client.LocalPlayer;
         if (!CanMove(player))
@@ -4018,29 +4018,31 @@ public sealed class StreamlinedLogisticsMod : Mod
         }
         LoadStateOnce();
         LoadCategoriesIfChanged();
-        BaseInfo? home = !alwaysIntoLinkedChests && Bases.Available ? Bases.Of(player) : null;
-        bool intoLinkedChests = home == null;
-        if (intoLinkedChests && !alwaysIntoLinkedChests && !(_settings?.Value.QuickDepositOutsideBase ?? false))
-        {
-            if (quiet)
-            {
-                Log.Info($"quick deposit ({trigger}): outside a base, and Quick Deposit Outside A Base is off: nothing done");
-                return;
-            }
-            Notify("Quick Deposit works inside a base. The setting Quick Deposit Outside A Base sends items to your linked chests from anywhere.", ToastKind.Info);
-            return;
-        }
         PlayerRead? playerRead = ReadPlayer(player);
         if (playerRead == null)
         {
             Notify("Quick Deposit could not read your inventory.", ToastKind.Warning);
             return;
         }
-        List<DepositChestState> chests = intoLinkedChests ? ReadLinkedDepositChests(player) : ReadBaseChests(home!, player);
-        string place = intoLinkedChests ? "your linked chests" : $"the base \"{home!.Name ?? "?"}\"";
+        BaseInfo? home = baseFirst && Bases.Available ? Bases.Of(player) : null;
+        List<DepositChestState> chests = home != null ? ReadBaseChests(home, player) : new List<DepositChestState>();
+        if (home != null && chests.Count == 0)
+        {
+            Log.Info($"quick deposit ({trigger}): no chest of the base \"{home.Name ?? "?"}\" takes deposits: into the linked chests");
+            home = null;
+        }
+        if (home == null)
+        {
+            chests = ReadLinkedDepositChests(player);
+        }
+        string place = home == null ? "your linked chests" : $"the base \"{home.Name ?? "?"}\"";
         if (chests.Count == 0)
         {
-            Notify(intoLinkedChests ? "Quick Deposit found none of your linked chests." : "Quick Deposit found no storage chest in this base.", ToastKind.Info);
+            Log.Info($"quick deposit ({trigger}): none of the linked chests was found: nothing done");
+            if (!quiet)
+            {
+                Notify("Quick Deposit found none of your linked chests.", ToastKind.Info);
+            }
             return;
         }
         var chestsByEntity = new Dictionary<uint, DepositChestState>();
@@ -4426,7 +4428,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         return chests;
     }
 
-    /// <summary>The linked chests found in the world, wherever they stand, with their content: the targets of a quick deposit outside a base.</summary>
+    /// <summary>The linked chests found in the world, wherever they stand, with their content: the targets of a quick deposit.</summary>
     private List<DepositChestState> ReadLinkedDepositChests(EntityId player)
     {
         bool playerPlaced = World.TryGetPosition(player, out WorldPosition playerPosition);
@@ -4807,7 +4809,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         ui.SameLine();
         if (ui.Button("Quick Deposit"))
         {
-            Post(() => QuickDeposit("the screen's button", alwaysIntoLinkedChests: true));
+            Post(() => QuickDeposit("the screen's button"));
         }
         ui.Tooltip("Your backpack's items go into your linked chests, wherever you are.\nFavorites, the hotbar and what no chest asks for stay.");
         ui.SameLine();

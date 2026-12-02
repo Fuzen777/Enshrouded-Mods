@@ -7,6 +7,13 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` copies it to `<game>\kiln\mods\streamlined-logistics`, where Kiln loads it as a drop-in (game closed).
 
 
+## 1.2.3
+
+- **Quick Deposit goes to the linked chests by default** (the user, 2 Dec 2026: after loading a world, Sort Inventory twice and Auto Quick Deposit said "found no storage chest in this base" about 2 km from any linked chest; kiln.log placed the player in a base with no chest taking deposits, and the deposit worked once they walked out of it). Sort Inventory twice, Auto Quick Deposit and the screen's button now always deposit into the linked chests, inside a base or not. Only a Quick Stack Station deposits into its own base's chests, and into the linked chests when none there takes deposits. The setting Quick Deposit Outside A Base is gone. kiln.log now says when a deposit falls back to the linked chests or finds none of them.
+
+> [!warning]
+> Not yet seen in game.
+
 ## 1.2.2
 
 - Show Linked Gems in Gem Forge is on by default and works independently of Craft From Linked Chests. Loose gems from linked chests appear in the forge’s Gems list for insertion, upgrading, or recycling. Your backpack pays the cost and receives recycled essence.
