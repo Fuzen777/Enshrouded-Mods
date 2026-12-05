@@ -2,6 +2,14 @@
 
 A rebuild of Auto Doors (SellTheWorldGames, closed source) as a Kiln mod, from its described behaviour, not its code. Doors are toggled by sending the game's own `ToggleInteractionEvent {guest, host, offer}` from the mod's ECS program `door_toggle` (`src\kiln.programs.json`); `interaction_toggle_new` flips `ServerToggleState` and `interaction_directional` swings the door away from the guest.
 
+## 1.3.1
+
+- Needs Kiln 0.2.0-dev.32.12 or newer (mod API 0.2.40).
+- Door state through Kiln: whether a door is open is now Kiln's `Doors.State` (Kiln finds the game's toggle state by name in each build) instead of the mod's own read of `ServerToggleState`. The mod's read stays as the fallback when Kiln cannot read a door or has the read off; the log says so for the first 10 doors.
+- New setting Line of Sight (`lineOfSight`, on by default, under Who Opens Doors): a closed door opens only for a player, survivor or animal that can see it, through Kiln's `Queries.VoxelLineOfSight` with `SeeDoors` (walls, floors and other closed doors hide it). The ray ends 0.5 m in front of the door on the comer's side, so it never grazes the door's own frame. Keeping a door open needs no sight, so a door never shuts on someone walking through it. The build camera (no entity) and secret pieces are not checked. An answer Kiln cannot give (area not loaded, ray budget, an unreadable door) opens the door as before. Answers are kept 0.25 s per door and comer. The log names the first 20 doors kept shut and why.
+- Hatches and trapdoors: not added. Kiln counts as doors everything with `BlockWater.isDoor`, but in the game's templates (build 26430625) the ones without `DirectionalInteraction` are the secret pieces (already handled), dungeon puzzle doors opened by levers (`*_Logic`, `*_trigger`, `Prop_Door_Huge_Ancient_*`), key doors (`Prop_Door_Small01_Locked_bronze/silver/gold`, `Prop_Gate01_Large_Wood_Locked`) and one locked logic hatch (`prop_door_metalcover_01`). None is built by players, and opening them by themselves would skip puzzles and keys. The `Prop_Logic_Trap_Door_*` traps are no door at all.
+- Not yet seen in game.
+
 ## 1.3.0
 
 - Nexus release of 1.2.1 to 1.2.3, no code change (the DLL is 1.2.3's; only the version in `kiln.mod.json` moved). Player notes in `Changelog.mdbbcode`.

@@ -40,6 +40,10 @@ public sealed class DoorSettings
     [Comment("Bypass Locked Doors. Doors that need a lockpick or a key open by themselves too, and opening one this way unlocks it for good. Off: they stay shut until you pick or unlock them.")]
     public bool BypassLockedDoors { get; set; } = false;
 
+    [ConfigKey("lineOfSight")]
+    [Comment("Line of Sight. A door opens only for someone who can see it, not through a wall, a floor or another closed door. The build camera opens doors without it.")]
+    public bool LineOfSight { get; set; } = true;
+
     [ConfigKey("openForPlayers")]
     [Comment("Open For Players.")]
     public bool OpenForPlayers { get; set; } = true;

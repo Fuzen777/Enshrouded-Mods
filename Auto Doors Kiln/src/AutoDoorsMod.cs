@@ -360,8 +360,82 @@ public sealed partial class AutoDoorsMod : Mod
         return "Secret Door";
     }
 
-    private static bool? IsOpen(EntityId door) =>
-        World.TryRead(door, "ServerToggleState", out byte state) ? state != 0 : null;
+    // Kiln's door read (Doors.State, Kiln 0.2.0-dev.32.12) for every door and secret piece the mod works on (all carry one
+    // of Kiln's door parts); the raw ServerToggleState byte when Kiln cannot read one, or has the read switched off.
+    private bool _doorReadOff;
+    private int _doorReadLogs;
+
+    private bool? IsOpen(EntityId door)
+    {
+        if (!_doorReadOff)
+        {
+            try
+            {
+                var r = Doors.State(door);
+                if (r.Ok) return r.IsOpen;
+                if (r.Reason == "EntityGone") return null;
+                if (_doorReadLogs++ < 10) Log.Info($"auto doors: Kiln cannot read door {door.Value} ({r.DisplayName}): {r.Reason}; reading its toggle state directly");
+            }
+            catch (Exception ex) when (ex is KilnUnavailableException or InvalidOperationException)
+            {
+                _doorReadOff = true;
+                Log.Warn($"auto doors: Kiln's door read is not available ({ex.Message}); reading toggle states directly");
+            }
+        }
+        return World.TryRead(door, "ServerToggleState", out byte state) ? state != 0 : null;
+    }
+
+    // ------------------------------------------------------------------------------------------- line of sight ----
+
+    // Line of sight (1.3.1): a closed door opens only for someone who can see it, not through a wall, a floor or another
+    // closed door (Kiln's VoxelLineOfSight with SeeDoors, 0.2.0-dev.32.12). The ray ends half a metre in front of the
+    // door on the comer's side, so it never grazes the door's own frame. The build camera has no entity and is not checked;
+    // neither are secret pieces. An answer Kiln cannot give (area not loaded, ray budget, an unreadable door) lets the door
+    // open as before 1.3.1. Answers are kept SightKeepSeconds per door and comer, to spare the step's ray budget.
+    private const double SightKeepSeconds = 0.25;
+    private const float SightFrontOfDoor = 0.5f;
+    private readonly Dictionary<(uint Door, uint Who), (double At, bool Seen)> _sight = new();
+    private bool _sightOff;
+    private int _sightLogs, _sightUnknownLogs;
+
+    private bool Sees(DoorState d, Trigger t, DoorSettings s)
+    {
+        if (!s.LineOfSight || _sightOff || t.Who == Who.Camera || d.Secret) return true;
+        double now = Now;
+        if (_sight.TryGetValue((d.Id.Value, t.Entity), out var kept) && now - kept.At < SightKeepSeconds) return kept.Seen;
+        if (_sight.Count > 512) _sight.Clear();
+        // half a metre in front of the door, on the comer's side; a door without a forward axis: toward the comer
+        var toward = d.Forward != Vector3.Zero
+            ? d.Forward * (Side(d, t.At) >= 0 ? 1 : -1)
+            : new Vector3((float)(t.At.X - d.At.X), 0, (float)(t.At.Z - d.At.Z));
+        if (toward.LengthSquared() > 1e-6f) toward = Vector3.Normalize(toward) * SightFrontOfDoor;
+        bool seen;
+        try
+        {
+            var r = Queries.VoxelLineOfSight(new EntityId(t.Entity), d.Id,
+                new VoxelSightOptions { SeeDoors = true, ToOffset = new WorldPosition(toward.X, 1.5 + toward.Y, toward.Z) });
+            if (!r.Ok)
+            {
+                if (_sightUnknownLogs++ < 10) Log.Info($"auto doors: line of sight to door {d.Id.Value} not known ({r.Reason}); it opens as without the check");
+                seen = true;
+            }
+            else
+            {
+                seen = r.Visible;
+                if (!seen && _sightLogs++ < 20)
+                    Log.Info($"auto doors: door {d.Id.Value} ({d.Name}) stays shut for {t.Who.ToString().ToLowerInvariant()} {t.Entity}: " +
+                             (r.Door is { } other ? $"behind closed {other.DisplayName} {other.Door.Value}" : "a wall or floor in the way"));
+            }
+        }
+        catch (Exception ex) when (ex is KilnUnavailableException or InvalidOperationException or ArgumentException)
+        {
+            _sightOff = true;
+            Log.Warn($"auto doors: line of sight is not available ({ex.Message}); doors open without it");
+            return true;
+        }
+        _sight[(d.Id.Value, t.Entity)] = (now, seen);
+        return seen;
+    }
 
     private static uint ReadRuntime(EntityId door, int offset)
     {
@@ -541,6 +615,17 @@ public sealed partial class AutoDoorsMod : Mod
         return best;
     }
 
+    // Who opens a closed door: the nearest trigger within reach that can see it (Line of Sight). Keeping a door open needs
+    // no sight, so a door does not shut on someone walking through it.
+    private Trigger? Opener(DoorState d, List<Trigger> triggers, DoorMode mode, double reach, double height, DoorSettings s)
+    {
+        if (!s.LineOfSight) return Within(d, triggers, mode, reach, height);
+        foreach (var t in triggers.Where(t => Allowed(mode, t.Who) && InHeight(d, t, height) && Ground(t.At, d.At) <= reach)
+                     .OrderBy(t => Ground(t.At, d.At)))
+            if (Sees(d, t, s)) return t;
+        return null;
+    }
+
     // ---------------------------------------------------------------------------------------------------- tick ----
 
     private void OnTick(in TickInfo tick)
@@ -622,7 +707,7 @@ public sealed partial class AutoDoorsMod : Mod
             if (!isOpen)
             {
                 if (mode == DoorMode.CloseOnly || now < d.RetryAt) continue;
-                if (Within(d, triggers, mode, open, height) is { } who)
+                if (Opener(d, triggers, mode, open, height, s) is { } who)
                 {
                     d.GuestKind = "";
                     d.Path = "";

@@ -87,6 +87,8 @@ public sealed partial class AutoDoorsMod
         Toggle(ui, "Survivors", s.OpenForSurvivors, (x, v) => x.OpenForSurvivors = v, "Survivors and workshop NPCs as they walk about the base.");
         Toggle(ui, "Build Camera", s.OpenForBuildCamera, (x, v) => x.OpenForBuildCamera = v, "The free camera of build mode, swinging the door away from it.");
         Toggle(ui, "Animals", s.OpenForAnimals, (x, v) => x.OpenForAnimals = v, "Farm animals and pets. They may wander out.");
+        Toggle(ui, "Line of Sight", s.LineOfSight, (x, v) => x.LineOfSight = v,
+            "A door opens only for someone who can see it, not through a wall, a floor or another closed door. The build camera opens doors without it.");
 
         ui.Spacing();
         ui.Separator("Distances");
@@ -134,7 +136,7 @@ public sealed partial class AutoDoorsMod
                 x.OpenDistance = d.OpenDistance; x.CloseDistance = d.CloseDistance; x.HeightReach = d.HeightReach;
                 x.CloseDelaySeconds = d.CloseDelaySeconds; x.OnlyInsideBases = d.OnlyInsideBases; x.BypassLockedDoors = d.BypassLockedDoors;
                 x.OpenForPlayers = d.OpenForPlayers; x.OpenForSurvivors = d.OpenForSurvivors; x.OpenForBuildCamera = d.OpenForBuildCamera;
-                x.OpenForAnimals = d.OpenForAnimals; x.CloseDoorsOpenedByHand = d.CloseDoorsOpenedByHand;
+                x.OpenForAnimals = d.OpenForAnimals; x.LineOfSight = d.LineOfSight; x.CloseDoorsOpenedByHand = d.CloseDoorsOpenedByHand;
                 x.RespectHandToggles = d.RespectHandToggles; x.DoorLabel = d.DoorLabel; x.Toasts = d.Toasts;
             });
         }
