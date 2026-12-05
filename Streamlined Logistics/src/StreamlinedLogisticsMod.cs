@@ -1936,13 +1936,18 @@ public sealed class StreamlinedLogisticsMod : Mod
 
     // Kiln 0.2.0-dev.30.5's through-walls silhouettes: with them the outline is seen anywhere, and the boxes are not drawn (the
     // user's choice: the box only while the outline can't be seen through walls). Written on the world's thread, read while drawing.
+    // Outline Through Walls (since 1.2.4, off by default): Kiln 0.2.0-dev.32.13 to at least 32.20 read each through-walls
+    // outline's model from game memory at every step in a way that costs a big share of the frame rate on Windows (players
+    // saw about 50 FPS less while chests were lit). Off, the chests keep the game's outline where they are in sight, and
+    // the mod's box and name show through walls.
     private static volatile bool _throughWalls;
+    private static volatile bool _throughWallsWanted;
 
     private static bool ThroughWallsOn()
     {
         try
         {
-            _throughWalls = Ui.World.ThroughWallsAvailable;
+            _throughWalls = _throughWallsWanted && Ui.World.ThroughWallsAvailable;
         }
         catch (Exception)
         {
@@ -1971,6 +1976,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         }
         DropDepositOutlines();
         long now = Environment.TickCount64;
+        _throughWallsWanted = _settings?.Value.OutlineThroughWalls ?? false;
         if (OutlinesOn())
         {
             foreach (LitChest chest in chests)
@@ -3418,6 +3424,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         if (pending != null && pending.UntilTick == 0)
         {
             _highlight = pending with { UntilTick = Environment.TickCount64 + _highlightSeconds * 1000L };
+            _throughWallsWanted = _settings?.Value.OutlineThroughWalls ?? false;
             OutlineFor(pending.Entity, _highlightSeconds);
         }
     }

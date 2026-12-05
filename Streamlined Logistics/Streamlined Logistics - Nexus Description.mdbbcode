@@ -84,7 +84,7 @@ The F2 menu offers :
 - Never touched: your hotbars, what you wear, your favorites, chests named with **--**, and Magic Chests with Receive Quick Stacking turned off.
 - **Quick Deposit and Auto Salvage**: set rules for Weapons, Shields, Armor and Rings, matching items get deposited, the rest remain in your inventory. Set up auto salvage and "the rest" can be salvaged when you loot it. (Note that it reaches your inventory first, so you still unlock recipes for items that you loot.) Auto Salvage waits a moment for a looted piece's level and rarity to settle, so loot-level mods have time to set them.
 - A **report** tells you what went where and what stayed, including which chest name is missing ("No chest named Ores (Iron Ore, Copper Ore)").
-- The chests that received items are **highlighted** with the game's own outline, **visible through walls**.
+- The chests that received items are **highlighted** with the game's own outline, and a box with the chest's name shows through walls. **Outline Through Walls** (off by default) draws the outline itself through walls, but recent Kiln builds can cost a lot of frame rate with it.
 
 ### Re-Sort Chests
 

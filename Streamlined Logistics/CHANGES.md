@@ -7,6 +7,13 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` copies it to `<game>\kiln\mods\streamlined-logistics`, where Kiln loads it as a drop-in (game closed).
 
 
+## 1.2.4
+
+- **Lit chests no longer cost frame rate** (a player report, 5 Dec 2026: about 50 FPS lost whenever chests were highlighted since the game's December patch, fine with Highlight Chests After A Deposit off). Since Kiln 0.2.0-dev.32.13 (the Kiln for the 3 Dec hotfix), a through-walls outline draws the chest's own shape: Kiln's render service then reads each lit chest's model instance from game memory at every client step, and that read (`GameMem::read` in `native/services/ui/outline.cpp`) checks each read with `VirtualQuery`, the slow check Kiln's core replaced in 32.1 ("Frame rate with older mods": up to half a millisecond per read on the game's heap). Four reads per lit chest per step add up fast after a quick deposit. Choosing `SilhouetteShape.Box` does not help: the native side reads the shape of every through-walls request. New setting **Outline Through Walls**, off by default: chests get the game's outline without `ThroughWalls`, and the mod's own box and name show through walls (the look before Kiln 30.5). Turn it on once Kiln's read is fixed. Reported to Kiln (tracker, unsent).
+
+> [!warning]
+> Not yet seen in game; the cause is read from Kiln's source (32.20), not measured.
+
 ## 1.2.3
 
 - **Quick Deposit goes to the linked chests by default** (the user, 2 Dec 2026: after loading a world, Sort Inventory twice and Auto Quick Deposit said "found no storage chest in this base" about 2 km from any linked chest; kiln.log placed the player in a base with no chest taking deposits, and the deposit worked once they walked out of it). Sort Inventory twice, Auto Quick Deposit and the screen's button now always deposit into the linked chests, inside a base or not. Only a Quick Stack Station deposits into its own base's chests, and into the linked chests when none there takes deposits. The setting Quick Deposit Outside A Base is gone. kiln.log now says when a deposit falls back to the linked chests or finds none of them.
