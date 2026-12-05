@@ -78,7 +78,7 @@ Check(SpellRules.ShapeKey(1744623269, 2) != SpellRules.ShapeKey(1744623269, 2.25
 Check(SpellRules.Same(2.6, 2.5999999046325684) && !SpellRules.Same(2.6, 2.61), "a float32 and its double are the same value, 2.6 and 2.61 are not");
 
 // The settings: 220, each once, in a known group, and the settings file's entries agree with the list.
-Check(SpellCatalog.Settings.Count == 337, $"there are 337 settings (found {SpellCatalog.Settings.Count})");
+Check(SpellCatalog.Settings.Count == 340, $"there are 340 settings (found {SpellCatalog.Settings.Count})");
 Check(SpellCatalog.Settings.Select(setting => setting.Key).Distinct().Count() == SpellCatalog.Settings.Count, "no setting key is listed twice");
 Check(SpellCatalog.Settings.All(setting => SpellCatalog.Groups.Contains(setting.Group)), "every setting is in a group of the settings page");
 var fileDefaults = new SpellSettings();
@@ -110,14 +110,15 @@ foreach (SettingInfo setting in SpellCatalog.Settings)
 }
 foreach (string key in SpellCatalog.DurationSpells.Select(spell => spell.SettingKey).Concat(SpellCatalog.DamageSpells.Select(spell => spell.SettingKey))
     .Concat(SpellCatalog.RadiusSpells.SelectMany(spell => spell.VisualKey == null ? new[] { spell.SettingKey } : new[] { spell.SettingKey, spell.VisualKey }))
-    .Concat(SpellCatalog.SummonCasts.Select(cast => cast.CountKey)))
+    .Concat(SpellCatalog.SummonCasts.Select(cast => cast.CountKey))
+    .Concat(SpellCatalog.TickRateSpells.Select(spell => spell.SettingKey)))
 {
     Check(fileEntries.ContainsKey(key), $"the spell list's {key} is a setting");
 }
 
 // The settings window shows every setting on exactly one card, in the sections the user chose, and each card's labels are its own.
 List<string> windowKeys = SpellCatalog.WindowSpells.Concat(SpellCatalog.GemWindowSpells).Concat(SpellCatalog.SkillWindowSpells).SelectMany(spell => spell.Lines.Select(line => line.Key)).ToList();
-Check(windowKeys.Count == SpellCatalog.Settings.Count && windowKeys.Distinct().Count() == windowKeys.Count, $"the window's three tabs have each of the 337 settings once ({windowKeys.Count} lines, {windowKeys.Distinct().Count()} different)");
+Check(windowKeys.Count == SpellCatalog.Settings.Count && windowKeys.Distinct().Count() == windowKeys.Count, $"the window's three tabs have each of the 340 settings once ({windowKeys.Count} lines, {windowKeys.Distinct().Count()} different)");
 Check(SpellCatalog.Settings.All(setting => windowKeys.Contains(setting.Key)), "no setting is missing from the window");
 Check(string.Join(", ", SpellCatalog.WindowSections.Select(section => section.Name)) == "General, Fire, Ice, Lightning, Shroud, Summons, Others, Items", "the sections are General, Fire, Ice, Lightning, Shroud, Summons, Others, Items");
 Check(SpellCatalog.WindowSpells.Where(spell => spell.IconItem != null).All(spell => spell.Lines[0].Key == SpellCatalog.CostKey(spell.Spell)), "every spell's card starts with its Mana Cost");
@@ -250,6 +251,12 @@ if (args.Length > 0)
         "every area template's name starts with Explosion_, Zone_ or Projectile_ (the mod only looks at those)");
 
     Check(templates.Count(name => SpellCatalog.BallTemplate.IsMatch(name)) == 3, "Ball Lightning has 3 ball templates");
+    var tickCounts = new Dictionary<string, int> { [SpellCatalog.FirePillarTickRateKey] = 4, [SpellCatalog.BlizzardTickRateKey] = 4, [SpellCatalog.ShroudBeamTickRateKey] = 1 };
+    foreach (TickRateSpell spell in SpellCatalog.TickRateSpells)
+    {
+        int templateCount = templates.Count(name => spell.TemplateName.IsMatch(name));
+        Check(templateCount == tickCounts[spell.SettingKey], $"{spell.SettingKey}: {tickCounts[spell.SettingKey]} templates (found {templateCount})");
+    }
     Check(casts.Contains(SpellCatalog.BallCastSequence), "Ball Lightning's cast is in the game's data");
     Check(casts.Contains(SpellCatalog.ChainCastSequence), "Chain Lightning's cast is in the game's data");
     string[] allItems = Names("ItemInfo");

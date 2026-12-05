@@ -20,6 +20,12 @@ public sealed record AreaTemplates(Regex TemplateName, int VfxSizeIndex = -1, bo
 /// <summary>A spell with a Radius setting. VisualKey: the toggle that also scales the templates' transforms. KeepCursorRange: the items' ground cursor stays as it is.</summary>
 public sealed record RadiusSpell(string SettingKey, Regex ItemName, AreaTemplates[] Templates, string? VisualKey = null, bool KeepCursorRange = false);
 
+/// <summary>
+/// A spell with a Tick Rate setting: the templates that hit enemies again and again while they touch them (one hit per enemy per
+/// wait, config 0xe21b4b72 of their script; the script forgets whom it hit at each wait).
+/// </summary>
+public sealed record TickRateSpell(string SettingKey, Regex TemplateName);
+
 /// <summary>A summon spell's cast, by the name of its sequence, and the setting that says how many summons it places.</summary>
 /// EventType and Events: the kind of event that places the summon and how many of them the cast has (the Lightning Wisp's has one
 /// SpawnImpact per tier, each run only for its tier).
@@ -759,6 +765,9 @@ public static class SpellCatalog
     public const string ChainRadiusKey = "chainLightningRadiusMultiplier";
     public const string BallHitRateKey = "ballLightningHitRateMultiplier";
     public const string BallThroughWallsKey = "ballLightningThroughWalls";
+    public const string FirePillarTickRateKey = "firePillarTickRateMultiplier";
+    public const string BlizzardTickRateKey = "blizzardTickRateMultiplier";
+    public const string ShroudBeamTickRateKey = "shroudBeamTickRateMultiplier";
     public const string ShroudMeteorVisualKey = "shroudMeteorVisual";
     public const string LightBurstVisualKey = "lightBurstVisual";
 
@@ -840,6 +849,9 @@ public static class SpellCatalog
         new SettingInfo(BallSpeedKey, "Ball Lightning Speed", GroupCasting, SettingKind.Multiplier, SpellRules.MinBallSpeed, SpellRules.MaxBallSpeed, SpellRules.CastingStep, 1),
         new SettingInfo(BallHitRateKey, "Ball Lightning Hit Rate", GroupCasting, SettingKind.Multiplier, SpellRules.MinBallHitRate, SpellRules.MaxBallHitRate, SpellRules.CastingStep, 1),
         new SettingInfo(BallThroughWallsKey, "Ball Lightning Through Walls", GroupCasting, SettingKind.Toggle, 0, 1, 1, 0),
+        TickRate(FirePillarTickRateKey, "Fire Pillar Tick Rate"),
+        TickRate(BlizzardTickRateKey, "Blizzard Tick Rate"),
+        TickRate(ShroudBeamTickRateKey, "Shroud Beam Tick Rate"),
     });
 
     /// <summary>The groups of the settings page, in its order.</summary>
@@ -897,6 +909,20 @@ public static class SpellCatalog
             VisualKey: ShroudMeteorVisualKey, KeepCursorRange: true),
         new RadiusSpell("lightBurstRadiusMultiplier", Item("Fire_Lightburst"), new[] { Templates(@"^Explosion_Player_Spell_LightBurst_Explosion\d+$") },
             VisualKey: LightBurstVisualKey),
+    };
+
+    /// <summary>
+    /// The spells that deal their damage in ticks through a wait of their own (dump 26430625): Fire Pillar's and Blizzard's zones (0.5 s,
+    /// program 62b4d50e) and Shroud Beam's beam (0.25 s, program b1ff7af3). Each tick hits every enemy in it once, for the full damage,
+    /// so a faster tick deals more damage in all. Not here: Ball Lightning (its own Hit Rate), Acid Cone (its zone renews a debuff,
+    /// whose damage ticks belong to the debuff), and Lightning and Bone Channel (their hits are timed by the cast's sequence together
+    /// with its mana cost).
+    /// </summary>
+    public static readonly IReadOnlyList<TickRateSpell> TickRateSpells = new[]
+    {
+        new TickRateSpell(FirePillarTickRateKey, new Regex(@"^Zone_Spell_Fire_Pillar_\d+$", RegexOptions.CultureInvariant)),
+        new TickRateSpell(BlizzardTickRateKey, new Regex(@"^Zone_Spell_Blizzard_\d+$", RegexOptions.CultureInvariant)),
+        new TickRateSpell(ShroudBeamTickRateKey, new Regex(@"^Attack_Player_ShroudBeam_Follow$", RegexOptions.CultureInvariant)),
     };
 
     public static readonly IReadOnlyList<SummonCast> SummonCasts = new[]
@@ -964,7 +990,7 @@ public static class SpellCatalog
             Spell("Fire Bolt", Item("Fire_Bolt"), Line("Damage", "fireBoltDamageMultiplier")),
             Spell("Fireball", Item("Fire_Ball"), Line("Damage", "fireballDamageMultiplier"), Line("Radius", "fireballRadiusMultiplier")),
             Spell("Fire Pillar", Item("Fire_Pillar"), Line("Duration", "firePillarDurationMultiplier"), Line("Damage", "firePillarDamageMultiplier"),
-                Line("Radius", "firePillarRadiusMultiplier")),
+                Line("Radius", "firePillarRadiusMultiplier"), Line("Tick Rate", FirePillarTickRateKey)),
             Spell("Light Burst", Item("Fire_Lightburst"), Line("Damage", "lightBurstDamageMultiplier"), Line("Radius", "lightBurstRadiusMultiplier"),
                 Line("Visual (Experimental)", LightBurstVisualKey)),
         }),
@@ -972,7 +998,7 @@ public static class SpellCatalog
         {
             Spell("Ice Bolt", Item("Ice_Bolt"), Line("Damage", "iceBoltDamageMultiplier"), Line("Radius", "iceBoltRadiusMultiplier")),
             Spell("Blizzard", Item("Ice_Blizzard"), Line("Duration", "blizzardDurationMultiplier"), Line("Damage", "blizzardDamageMultiplier"),
-                Line("Radius", "blizzardRadiusMultiplier")),
+                Line("Radius", "blizzardRadiusMultiplier"), Line("Tick Rate", BlizzardTickRateKey)),
         }),
         new WindowSection("Lightning", new[]
         {
@@ -987,7 +1013,7 @@ public static class SpellCatalog
         {
             Spell("Shroud Meteor", Item("Fog_Meteor"), Line("Damage", "shroudMeteorDamageMultiplier"), Line("Radius", "shroudMeteorRadiusMultiplier"),
                 Line("Visual", ShroudMeteorVisualKey)),
-            Spell("Shroud Beam", Item("Fog_Beam_Channel"), Line("Damage", "shroudBeamDamageMultiplier")),
+            Spell("Shroud Beam", Item("Fog_Beam_Channel"), Line("Damage", "shroudBeamDamageMultiplier"), Line("Tick Rate", ShroudBeamTickRateKey)),
         }),
         new WindowSection("Summons", new[]
         {
@@ -1267,6 +1293,11 @@ public static class SpellCatalog
     private static SettingInfo ShotLifetime(string key, string label)
     {
         return new SettingInfo(key, label, GroupPerception, SettingKind.Seconds, SpellRules.MinShotLifetime, SpellRules.MaxShotLifetime, SpellRules.ShotLifetimeStep, SpellRules.DefaultShotLifetime);
+    }
+
+    private static SettingInfo TickRate(string key, string label)
+    {
+        return new SettingInfo(key, label, GroupCasting, SettingKind.Multiplier, SpellRules.MinTickRate, SpellRules.MaxTickRate, SpellRules.CastingStep, 1);
     }
 
     private static SettingInfo Radius(string key, string label, double defaultMultiplier)

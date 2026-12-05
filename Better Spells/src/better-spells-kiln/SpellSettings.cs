@@ -327,6 +327,21 @@ public sealed class SpellSettings
     [Comment("Ball Lightning Through Walls. The ball flies through terrain, walls and water instead of stopping on them, and still hits enemies. Applies to balls cast afterwards. Experimental.")]
     public bool BallLightningThroughWalls { get; set; } = false;
 
+    [ConfigKey("firePillarTickRateMultiplier")]
+    [Comment("Fire Pillar Tick Rate. The pillar hits the enemies in it this many times more often (normally every 0.5 s). Each hit keeps its full damage, so x2 deals twice the damage per second; lower Fire Pillar Damage to keep it the same. Applies to pillars cast afterwards. Step 0.05.")]
+    [Range(SpellRules.MinTickRate, SpellRules.MaxTickRate, SpellRules.CastingStep)]
+    public double FirePillarTickRateMultiplier { get; set; } = 1;
+
+    [ConfigKey("blizzardTickRateMultiplier")]
+    [Comment("Blizzard Tick Rate. The blizzard hits the enemies in it this many times more often (normally every 0.5 s). Each hit keeps its full damage, so x2 deals twice the damage per second; lower Blizzard Damage to keep it the same. Applies to blizzards cast afterwards. Step 0.05.")]
+    [Range(SpellRules.MinTickRate, SpellRules.MaxTickRate, SpellRules.CastingStep)]
+    public double BlizzardTickRateMultiplier { get; set; } = 1;
+
+    [ConfigKey("shroudBeamTickRateMultiplier")]
+    [Comment("Shroud Beam Tick Rate. The beam hits the enemies it touches this many times more often (normally every 0.25 s). Each hit keeps its full damage, so x2 deals twice the damage per second; the mana it drains stays the same. Lower Shroud Beam Damage to keep the damage the same. Step 0.05.")]
+    [Range(SpellRules.MinTickRate, SpellRules.MaxTickRate, SpellRules.CastingStep)]
+    public double ShroudBeamTickRateMultiplier { get; set; } = 1;
+
     [ConfigKey("fireBoltCostMultiplier")]
     [Comment("Fire Bolt Mana Cost. The spell costs this share of its mana (x0.5 is half, x2 twice). Step 0.05.")]
     [Range(SpellRules.MinCost, SpellRules.MaxCost, SpellRules.CostStep)]

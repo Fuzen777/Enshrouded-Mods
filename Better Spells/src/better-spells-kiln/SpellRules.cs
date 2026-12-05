@@ -71,6 +71,9 @@ public static class SpellRules
     public const double MinBallHitRate = 0.1;
     public const double MaxBallHitRate = 10.0;
     public const double CastingStep = 0.05;
+    // Tick Rate: Fire Pillar and Blizzard tick every 0.5 s, Shroud Beam every 0.25 s; x5 is 0.1 s and 0.05 s, about as often as the game checks.
+    public const double MinTickRate = 0.1;
+    public const double MaxTickRate = 5.0;
 
     public const int MinSummonsPerCast = 1;
     public const int MaxSummonsPerCast = 5;

@@ -1313,6 +1313,7 @@ public sealed class BetterSpellsMod : Mod
         ApplyDamage();
         ApplyRadii();
         ApplyBallLightning();
+        ApplyTickRates();
         ApplyLockOn();
         ApplyChainRadius();
         ApplySummonCaps();
@@ -1346,6 +1347,7 @@ public sealed class BetterSpellsMod : Mod
         }
         FindGemItems();
         var templatePatterns = new List<Regex> { SpellCatalog.BallTemplate };
+        templatePatterns.AddRange(SpellCatalog.TickRateSpells.Select(spell => spell.TemplateName));
         foreach (RadiusSpell spell in SpellCatalog.RadiusSpells)
         {
             foreach (AreaTemplates templates in spell.Templates)
@@ -1357,8 +1359,9 @@ public sealed class BetterSpellsMod : Mod
         foreach (GameDataEntry template in Content.Templates)
         {
             string name = template.Name;
-            // Every pattern's names start with one of these three words; the game has over 12,000 templates.
-            if (!name.StartsWith("Explosion_", StringComparison.Ordinal) && !name.StartsWith("Zone_", StringComparison.Ordinal) && !name.StartsWith("Projectile_", StringComparison.Ordinal))
+            // Every pattern's names start with one of these four words; the game has over 12,000 templates.
+            if (!name.StartsWith("Explosion_", StringComparison.Ordinal) && !name.StartsWith("Zone_", StringComparison.Ordinal) && !name.StartsWith("Projectile_", StringComparison.Ordinal)
+                && !name.StartsWith("Attack_", StringComparison.Ordinal))
             {
                 continue;
             }
@@ -1713,6 +1716,31 @@ public sealed class BetterSpellsMod : Mod
             }
         }
         End();
+    }
+
+    // Tick Rate: the wait between two hits of a zone or beam that hits enemies again and again (its script forgets whom it hit at each
+    // wait). Each hit keeps its damage, so a faster tick deals more damage per second. Zones and beams copy it when they spawn.
+    private void ApplyTickRates()
+    {
+        foreach (TickRateSpell spell in SpellCatalog.TickRateSpells)
+        {
+            SettingInfo setting = SpellCatalog.Setting(spell.SettingKey);
+            double tickRate = Value(spell.SettingKey);
+            List<GameDataEntry> templates = Templates(spell.TemplateName);
+            Begin($"{setting.Label} {setting.Format(tickRate)}: {templates.Count} templates");
+            foreach (GameDataEntry template in templates)
+            {
+                if (Has(template, HitWaitPath))
+                {
+                    PutNumber(template, HitWaitPath, game => SpellRules.Divided(game, tickRate));
+                }
+                else
+                {
+                    Note($"{template.Name} has no wait between hits, left alone");
+                }
+            }
+            End();
+        }
     }
 
     // Gem Damage: each damage config of the gem item (the gem's program and what it spawns read them from there), base value and
