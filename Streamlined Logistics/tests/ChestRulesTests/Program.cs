@@ -578,6 +578,35 @@ Check(fullOres.Count == 1 && fullOres[0].Entity == 2, "a full Ores chest lets th
 Check(ChestRules.BestNamed(new List<DepositCandidate> { new(1, 0, 0, 5, 1, true, CategoryTree.CatchAllRank), new(2, 0, 0, 3, 9, true) })[0].Entity == 2,
     "a hand-made category's chest comes before the All chest");
 Check(!CategoryTree.TryParse("{}", handNames, handMaterial, out _, out _) && !CategoryTree.TryParse(null, handNames, handMaterial, out _, out _), "no table, no tree");
+// The player's own categories (1.2.5): a category the bundled list lacks shows under its group, else Custom, and takes the items it lists.
+Check(CategoryTable.TryParse("""{"categories": {"Ores": {"words": ["materials"], "items": ["Material_*_Ore"]}, "Food": {"items": ["Food_*"]}}}""", out CategoryTable bundledTable, out _), "the bundled list reads");
+Check(CategoryTable.TryParse("""
+        {"categories": {"Ores": {"words": ["materials"], "items": ["Material_*_Ore"]}, "Food": {"items": ["Food_*"]}, "Boss Loot": {"words": ["materials"], "items": ["*_Boss_*"]},
+         "Swords": {"group": " Gear ", "items": ["Sword_*"]}, "stations": {"items": ["Smelter_*"]}, "Leftovers": {"rest": true}}}
+        """, out CategoryTable ownTable, out string ownError), "own categories read: " + ownError);
+IReadOnlyList<string?> ownGroups = ownTable.CustomGroups(bundledTable);
+Check(ownGroups.Count == 6 && ownGroups[0] == null && ownGroups[1] == null && ownGroups[2] == CategoryTree.CustomGroup && ownGroups[3] == "Gear" && ownGroups[4] == CategoryTree.CustomGroup
+    && ownGroups[5] == null && ownTable.CustomGroups(null)[2] == null, "a category the bundled list lacks is the player's own, under its group or Custom; rest ones and those without a bundled list are not");
+Check(CategoryTree.TryParse(treeText, ownTable.Names, ownTable.MaterialFlags(), ownGroups, out CategoryTree ownTree, out string ownTreeError), "the tree reads with own categories: " + ownTreeError);
+int OwnSection(string key) { foreach (TreeSection section in ownTree.Sections) { if (section.Key == key) return section.Index; } return -9; }
+Check(ownTree.Groups.Count == 7 && ownTree.Groups[5] == CategoryTree.CustomGroup && ownTree.Groups[6] == "Materials" && OwnSection("Custom/Boss Loot") >= 0 && OwnSection("Gear/Swords") >= 0,
+    "own categories show under Custom (before Materials) or the group they name");
+bool sectionsInGroupOrder = true;
+for (int index = 1; index < ownTree.Sections.Count; index++)
+{
+    if (new List<string>(ownTree.Groups).IndexOf(ownTree.Sections[index - 1].Group) > new List<string>(ownTree.Groups).IndexOf(ownTree.Sections[index].Group) || ownTree.Sections[index].Index != index) sectionsInGroupOrder = false;
+}
+Check(sectionsInGroupOrder && OwnSection("Gear/Swords") == OwnSection("Gear/Tools") + 1, "sections stay in their groups' order, an own category last in its group");
+Check(ownTree.Place(100, 1ul << 3, "Weapons").Section == OwnSection("Gear/Swords") && ownTree.Place(100, 0, "Weapons").Section == OwnSection("Gear/Weapons")
+    && ownTree.Place(104, 1ul << 2, null).Section == OwnSection("Custom/Boss Loot") && ownTree.Place(104, 1ul << 0, null).Section == OwnSection("Materials/Ores")
+    && ownTree.Place(999, 1ul << 2, "Weapons").Section == OwnSection("Custom/Boss Loot"), "an own category takes the items it lists before the table; the rest go as before");
+Check(OwnSection("Custom/stations") == -9 && ownTree.Place(106, 1ul << 4, null).Section == OwnSection("Placeables/Stations"),
+    "an own category named like a tree section adds the items it lists to that section");
+Check(ownTree.SectionsOfChestName("Boss Loot").SetEquals(new[] { OwnSection("Custom/Boss Loot") }) && ownTree.SectionsOfChestName("Custom").Count == 1
+    && ownTree.ChestNameChoices().Contains("Swords"), "a chest can be named for an own category or the Custom group");
+Check(ownTree.Place(103, 0, null).Section == OwnSection("Placeables/Stations") && ownTree.IsHidden(OwnSection("Materials/Ores"), hiddenKeys) && !ownTree.IsHidden(OwnSection("Custom/Boss Loot"), hiddenKeys),
+    "table items keep their place after the sort; own categories are not hidden with Materials");
+
 var treeState = new StoredState { HiddenTreeChosen = true };
 treeState.HiddenTree.Add("Materials");
 treeState.Collapsed.Add("Gear/Weapons");

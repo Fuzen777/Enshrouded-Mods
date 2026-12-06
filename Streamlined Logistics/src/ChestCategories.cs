@@ -9,7 +9,8 @@ namespace StreamlinedLogistics;
 /// The item categories of chestsort_categories.json in the game folder, the list Quick Deposit and shroudlink's Assistants use:
 /// {"categories": {"Ores": {"words": ["metals", "materials"], "items": ["Material_T2_Copper_Bar", "Material_*_Ore", "-*_Seedling", "722268629"], "rest": false}}}.
 /// A category's items are debug names without case where * stands for any text, or plain item ids, applied in order; a leading - removes
-/// what an entry matches. A category marked "rest" also takes every item that no category lists. Matching follows Quick Deposit's
+/// what an entry matches. A category marked "rest" also takes every item that no category lists. An optional "group" names the group of the
+/// category tree that shows a category of the player's own (since 1.2.5). Matching follows Quick Deposit's
 /// categories.cpp, which follows shroudlink's mod/categories crate.
 /// </summary>
 public sealed class CategoryTable
@@ -22,6 +23,7 @@ public sealed class CategoryTable
     private readonly List<string> _names = new();
     private readonly List<List<string>> _words = new();
     private readonly List<List<Entry>> _entries = new();
+    private readonly List<string> _groups = new();
     private readonly Dictionary<string, ulong> _chestWords = new(StringComparer.Ordinal);
     private ulong _restBits;
 
@@ -100,7 +102,11 @@ public sealed class CategoryTable
                         table._chestWords[word] = table._chestWords.GetValueOrDefault(word) | bit;
                     }
                 }
+                string group = category.Value.TryGetProperty("group", out JsonElement groupName) && groupName.ValueKind == JsonValueKind.String
+                    ? string.Join(' ', groupName.GetString()!.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                    : "";
                 table._names.Add(category.Name);
+                table._groups.Add(group);
                 table._words.Add(words);
                 table._entries.Add(entries);
             }
@@ -214,6 +220,34 @@ public sealed class CategoryTable
             }
         }
         return hidden;
+    }
+
+    /// <summary>The group a category asks to be shown under ("group": "Gear" in the file, since 1.2.5), or "" when it names none.</summary>
+    public string GroupOf(int category)
+    {
+        return category >= 0 && category < _groups.Count ? _groups[category] : "";
+    }
+
+    /// <summary>True for a category marked "rest": it takes every item no category lists (Quick Deposit only).</summary>
+    public bool IsRest(int category)
+    {
+        return category >= 0 && category < MaxCategories && (_restBits & (1ul << category)) != 0;
+    }
+
+    /// <summary>
+    /// For each category in the file's order, the group the category tree shows it under (since 1.2.5), or null when the tree leaves it
+    /// to the game's data: a category that <paramref name="bundled"/> (the list bundled with the mod) does not have is the player's own,
+    /// shown under its "group", else under <see cref="CategoryTree.CustomGroup"/>. A "rest" category is never shown on its own.
+    /// </summary>
+    public IReadOnlyList<string?> CustomGroups(CategoryTable? bundled)
+    {
+        var groups = new List<string?>(_names.Count);
+        for (int category = 0; category < _names.Count; category++)
+        {
+            bool own = bundled != null && bundled.BitsOfNames(new[] { _names[category] }) == 0;
+            groups.Add(own && !IsRest(category) ? (_groups[category].Length > 0 ? _groups[category] : CategoryTree.CustomGroup) : null);
+        }
+        return groups;
     }
 
     /// <summary>For each category in the file's order: true when it answers to the word "materials" (the category tree files them under Materials).</summary>

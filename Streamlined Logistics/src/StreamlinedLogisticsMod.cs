@@ -200,6 +200,9 @@ public sealed class StreamlinedLogisticsMod : Mod
     private bool _keepRulesUnavailableLogged;
     private int _loggedProblems;
     private CategoryTable? _categories;
+    // The list bundled with the mod, read once: a category of the game folder's file that it does not have is the player's own (1.2.5).
+    private CategoryTable? _bundledCategories;
+    private bool _bundledCategoriesRead;
     private readonly Dictionary<uint, ulong> _categoriesOfItems = new();
     private CategoryTree? _tree;
     private string? _treeText;
@@ -2170,7 +2173,8 @@ public sealed class StreamlinedLogisticsMod : Mod
             }
             IReadOnlyList<string> names = _categories?.Names ?? Array.Empty<string>();
             IReadOnlyList<bool> materials = _categories?.MaterialFlags() ?? Array.Empty<bool>();
-            if (!CategoryTree.TryParse(_treeText, names, materials, out CategoryTree tree, out string error))
+            IReadOnlyList<string?> customGroups = _categories?.CustomGroups(BundledCategories()) ?? Array.Empty<string?>();
+            if (!CategoryTree.TryParse(_treeText, names, materials, customGroups, out CategoryTree tree, out string error))
             {
                 _treeBroken = true;
                 Log.Warn($"the category table could not be read ({error}): the list is grouped by the category file only");
@@ -2191,13 +2195,37 @@ public sealed class StreamlinedLogisticsMod : Mod
                 _state.HiddenTree.Add("Building");
                 SaveState();
             }
-            Log.Info($"category tree: {tree.Sections.Count} categories in {tree.Groups.Count} groups; hidden: {string.Join(", ", _state.HiddenTree)}");
+            var own = new List<string>();
+            for (int category = 0; category < customGroups.Count; category++)
+            {
+                if (customGroups[category] is { } group)
+                {
+                    own.Add($"{names[category]} ({group})");
+                }
+            }
+            Log.Info($"category tree: {tree.Sections.Count} categories in {tree.Groups.Count} groups; hidden: {string.Join(", ", _state.HiddenTree)}"
+                + (own.Count > 0 ? "; your own categories: " + string.Join(", ", own) : ""));
         }
         catch (Exception problem) when (problem is IOException or InvalidOperationException)
         {
             _treeBroken = true;
             Problem($"the category table could not be read: {problem.Message}");
         }
+    }
+
+    private CategoryTable? BundledCategories()
+    {
+        if (!_bundledCategoriesRead)
+        {
+            _bundledCategoriesRead = true;
+            using Stream? bundled = typeof(StreamlinedLogisticsMod).Assembly.GetManifestResourceStream(BundledCategoriesResource);
+            using StreamReader? reader = bundled != null ? new StreamReader(bundled) : null;
+            if (CategoryTable.TryParse(reader?.ReadToEnd(), out CategoryTable table, out _))
+            {
+                _bundledCategories = table;
+            }
+        }
+        return _bundledCategories;
     }
 
     // The item whose icon and details a row shows: the Construction Hammer for its shapes, else the item itself.

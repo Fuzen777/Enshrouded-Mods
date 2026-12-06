@@ -26,6 +26,8 @@ public sealed class CategoryTree
     public const string FavoritesKey = "Favorites";
     public const string MaterialsGroup = "Materials";
     public const string OtherMaterials = "Other Materials";
+    /// <summary>The group of the player's own categories that name no group of their own (since 1.2.5).</summary>
+    public const string CustomGroup = "Custom";
     private const string MaterialsPlaceholder = "Materials";
 
     private readonly List<TreeSection> _sections = new();
@@ -34,6 +36,8 @@ public sealed class CategoryTree
     // The hand-made categories' bits of each material section, in the list's order.
     private readonly List<(ulong Bit, int Section)> _materialSections = new();
     private int _otherMaterials = -1;
+    // The player's own categories (since 1.2.5): their bit and section, in the list's order. They come before the table.
+    private readonly List<(ulong Bit, int Section)> _customSections = new();
 
     /// <summary>The sub-categories in the screen's order.</summary>
     public IReadOnlyList<TreeSection> Sections => _sections;
@@ -46,6 +50,17 @@ public sealed class CategoryTree
     /// and whether each answers to "materials"; their bit is 1 shifted by their place. False, with the reason, when the table can't be read.
     /// </summary>
     public static bool TryParse(string? text, IReadOnlyList<string> handMadeNames, IReadOnlyList<bool> handMadeMaterial, out CategoryTree tree, out string error)
+    {
+        return TryParse(text, handMadeNames, handMadeMaterial, null, out tree, out error);
+    }
+
+    /// <summary>
+    /// The same, with the player's own categories (since 1.2.5): <paramref name="customGroups"/> gives, for each hand-made category, the
+    /// group that shows it, or null for one the table already covers (<see cref="CategoryTable.CustomGroups"/>). A category of the
+    /// player's own takes every item it lists, before the table; one named as a sub-category the tree has ("Meals") adds to it.
+    /// </summary>
+    public static bool TryParse(string? text, IReadOnlyList<string> handMadeNames, IReadOnlyList<bool> handMadeMaterial, IReadOnlyList<string?>? customGroups,
+        out CategoryTree tree, out string error)
     {
         tree = new CategoryTree();
         error = "";
@@ -87,8 +102,22 @@ public sealed class CategoryTree
                 }
                 fileToTree[index] = tree.Add(key[..slash], key[(slash + 1)..], groups);
             }
+            for (int category = 0; customGroups != null && category < handMadeNames.Count && category < customGroups.Count && category < 64; category++)
+            {
+                string name = NormalName(handMadeNames[category]);
+                if (customGroups[category] is not { } group || name.Length == 0)
+                {
+                    continue;
+                }
+                int section = tree.SectionNamed(name);
+                tree._customSections.Add((1ul << category, section >= 0 ? section : tree.Add(group.Length > 0 ? group : CustomGroup, name, groups)));
+            }
             for (int category = 0; category < handMadeNames.Count && category < 64; category++)
             {
+                if (customGroups != null && category < customGroups.Count && customGroups[category] != null)
+                {
+                    continue;
+                }
                 if (category < handMadeMaterial.Count && handMadeMaterial[category])
                 {
                     tree._materialSections.Add((1ul << category, tree.Add(MaterialsGroup, handMadeNames[category], groups)));
@@ -96,6 +125,7 @@ public sealed class CategoryTree
             }
             tree._otherMaterials = tree.Add(MaterialsGroup, OtherMaterials, groups);
             tree.Groups = groups;
+            tree.SortByGroup(fileToTree);
 
             foreach (JsonElement row in itemList.EnumerateArray())
             {
@@ -115,6 +145,71 @@ public sealed class CategoryTree
             tree = new CategoryTree();
             return false;
         }
+    }
+
+    // The section of this name in any group (case and inner spaces aside), or -1.
+    private int SectionNamed(string name)
+    {
+        foreach (TreeSection section in _sections)
+        {
+            if (string.Equals(NormalName(section.Name), name, StringComparison.OrdinalIgnoreCase))
+            {
+                return section.Index;
+            }
+        }
+        return -1;
+    }
+
+    // Puts the sections in their groups' order (a custom category added to "Gear" goes after Gear's own), keeping the order inside a group.
+    private void SortByGroup(int[] fileToTree)
+    {
+        var order = new List<TreeSection>(_sections);
+        order.Sort((left, right) =>
+        {
+            int byGroup = IndexOfGroup(left.Group).CompareTo(IndexOfGroup(right.Group));
+            return byGroup != 0 ? byGroup : left.Index.CompareTo(right.Index);
+        });
+        var newIndex = new int[_sections.Count];
+        _sections.Clear();
+        _sectionsByKey.Clear();
+        foreach (TreeSection section in order)
+        {
+            newIndex[section.Index] = _sections.Count;
+            var moved = section with { Index = _sections.Count };
+            _sections.Add(moved);
+            _sectionsByKey[moved.Key] = moved.Index;
+        }
+        for (int index = 0; index < fileToTree.Length; index++)
+        {
+            if (fileToTree[index] >= 0)
+            {
+                fileToTree[index] = newIndex[fileToTree[index]];
+            }
+        }
+        for (int index = 0; index < _materialSections.Count; index++)
+        {
+            _materialSections[index] = (_materialSections[index].Bit, newIndex[_materialSections[index].Section]);
+        }
+        for (int index = 0; index < _customSections.Count; index++)
+        {
+            _customSections[index] = (_customSections[index].Bit, newIndex[_customSections[index].Section]);
+        }
+        if (_otherMaterials >= 0)
+        {
+            _otherMaterials = newIndex[_otherMaterials];
+        }
+    }
+
+    private int IndexOfGroup(string group)
+    {
+        for (int index = 0; index < Groups.Count; index++)
+        {
+            if (Groups[index] == group)
+            {
+                return index;
+            }
+        }
+        return int.MaxValue;
     }
 
     private int Add(string group, string name, List<string> groups)
@@ -142,7 +237,15 @@ public sealed class CategoryTree
     {
         int section;
         string order;
-        if (_items.TryGetValue(item, out (int Section, string Order) known))
+        bool isKnown = _items.TryGetValue(item, out (int Section, string Order) known);
+        foreach ((ulong bit, int customSection) in _customSections)
+        {
+            if ((handMadeBits & bit) != 0)
+            {
+                return (customSection, isKnown ? known.Order : "~|99|");
+            }
+        }
+        if (isKnown)
         {
             (section, order) = known;
         }
