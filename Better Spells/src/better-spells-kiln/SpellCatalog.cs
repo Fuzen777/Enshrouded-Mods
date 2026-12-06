@@ -28,8 +28,9 @@ public sealed record TickRateSpell(string SettingKey, Regex TemplateName);
 
 /// <summary>A summon spell's cast, by the name of its sequence, and the setting that says how many summons it places.</summary>
 /// EventType and Events: the kind of event that places the summon and how many of them the cast has (the Lightning Wisp's has one
-/// SpawnImpact per tier, each run only for its tier).
-public sealed record SummonCast(string CountKey, string SequenceName, string EventType = "SpawnEntityEvent", int Events = 1);
+/// SpawnImpact per tier, each run only for its tier). SpreadKey: the cast's own spread setting, applied whatever the count (Shroud
+/// Meteor); without one, the spread only changes while a cast places more than one.
+public sealed record SummonCast(string CountKey, string SequenceName, string EventType = "SpawnEntityEvent", int Events = 1, string? SpreadKey = null);
 
 /// <summary>
 /// An item that acts like a spell (it costs mana): its items by name, its settings' keys (null where it has none), and the template it
@@ -769,6 +770,11 @@ public static class SpellCatalog
     public const string BlizzardTickRateKey = "blizzardTickRateMultiplier";
     public const string ShroudBeamTickRateKey = "shroudBeamTickRateMultiplier";
     public const string ShroudMeteorVisualKey = "shroudMeteorVisual";
+    public const string ShroudMeteorsPerDropKey = "shroudMeteorsPerDrop";
+    public const string ShroudMeteorSpreadKey = "shroudMeteorSpread";
+    /// <summary>Shroud Meteor's cast (both tiers) and its ten SpawnEntityEvents: five meteors per tier, 1.0 s to 1.37 s into the cast.</summary>
+    public const string ShroudMeteorCastSequence = "Attack_Player_Staff_FixedAnim_Meteor_AOE";
+    public const int ShroudMeteorCastEvents = 10;
     public const string LightBurstVisualKey = "lightBurstVisual";
 
     /// <summary>Every spell item: Ammo_T3_Spell_Ice_Totem_lvl17, Ammo_T7_Spell_Fire_Ball_lvl45_Eternal.</summary>
@@ -849,6 +855,8 @@ public static class SpellCatalog
         new SettingInfo(BallSpeedKey, "Ball Lightning Speed", GroupCasting, SettingKind.Multiplier, SpellRules.MinBallSpeed, SpellRules.MaxBallSpeed, SpellRules.CastingStep, 1),
         new SettingInfo(BallHitRateKey, "Ball Lightning Hit Rate", GroupCasting, SettingKind.Multiplier, SpellRules.MinBallHitRate, SpellRules.MaxBallHitRate, SpellRules.CastingStep, 1),
         new SettingInfo(BallThroughWallsKey, "Ball Lightning Through Walls", GroupCasting, SettingKind.Toggle, 0, 1, 1, 0),
+        new SettingInfo(ShroudMeteorsPerDropKey, "Shroud Meteors Per Drop", GroupCasting, SettingKind.Count, SpellRules.MinMeteorsPerDrop, SpellRules.MaxMeteorsPerDrop, 1, 1),
+        new SettingInfo(ShroudMeteorSpreadKey, "Shroud Meteor Spread", GroupCasting, SettingKind.Units, SpellRules.MinMeteorSpreadUnits, SpellRules.MaxMeteorSpreadUnits, SpellRules.MeteorSpreadStep, SpellRules.DefaultMeteorSpreadUnits),
         TickRate(FirePillarTickRateKey, "Fire Pillar Tick Rate"),
         TickRate(BlizzardTickRateKey, "Blizzard Tick Rate"),
         TickRate(ShroudBeamTickRateKey, "Shroud Beam Tick Rate"),
@@ -937,6 +945,8 @@ public static class SpellCatalog
         // it touches; the Fire Wisp scroll spawns its wisp directly.
         new SummonCast(LightningWispsPerCastKey, WispCastSequence, "SpawnImpact", WispCastEvents),
         new SummonCast(FireWispsPerUseKey, "UseItem_Scroll_Companion_FireWisp"),
+        // Shroud Meteor: its meteors are spawned the same way, five drops per cast.
+        new SummonCast(ShroudMeteorsPerDropKey, ShroudMeteorCastSequence, Events: ShroudMeteorCastEvents, SpreadKey: ShroudMeteorSpreadKey),
     };
 
 
@@ -1012,7 +1022,7 @@ public static class SpellCatalog
         new WindowSection("Shroud", new[]
         {
             Spell("Shroud Meteor", Item("Fog_Meteor"), Line("Damage", "shroudMeteorDamageMultiplier"), Line("Radius", "shroudMeteorRadiusMultiplier"),
-                Line("Visual", ShroudMeteorVisualKey)),
+                Line("Visual", ShroudMeteorVisualKey), Line("Meteors Per Drop", ShroudMeteorsPerDropKey), Line("Spread", ShroudMeteorSpreadKey)),
             Spell("Shroud Beam", Item("Fog_Beam_Channel"), Line("Damage", "shroudBeamDamageMultiplier"), Line("Tick Rate", ShroudBeamTickRateKey)),
         }),
         new WindowSection("Summons", new[]

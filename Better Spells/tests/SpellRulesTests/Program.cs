@@ -78,7 +78,7 @@ Check(SpellRules.ShapeKey(1744623269, 2) != SpellRules.ShapeKey(1744623269, 2.25
 Check(SpellRules.Same(2.6, 2.5999999046325684) && !SpellRules.Same(2.6, 2.61), "a float32 and its double are the same value, 2.6 and 2.61 are not");
 
 // The settings: 220, each once, in a known group, and the settings file's entries agree with the list.
-Check(SpellCatalog.Settings.Count == 340, $"there are 340 settings (found {SpellCatalog.Settings.Count})");
+Check(SpellCatalog.Settings.Count == 342, $"there are 342 settings (found {SpellCatalog.Settings.Count})");
 Check(SpellCatalog.Settings.Select(setting => setting.Key).Distinct().Count() == SpellCatalog.Settings.Count, "no setting key is listed twice");
 Check(SpellCatalog.Settings.All(setting => SpellCatalog.Groups.Contains(setting.Group)), "every setting is in a group of the settings page");
 var fileDefaults = new SpellSettings();
@@ -118,7 +118,7 @@ foreach (string key in SpellCatalog.DurationSpells.Select(spell => spell.Setting
 
 // The settings window shows every setting on exactly one card, in the sections the user chose, and each card's labels are its own.
 List<string> windowKeys = SpellCatalog.WindowSpells.Concat(SpellCatalog.GemWindowSpells).Concat(SpellCatalog.SkillWindowSpells).SelectMany(spell => spell.Lines.Select(line => line.Key)).ToList();
-Check(windowKeys.Count == SpellCatalog.Settings.Count && windowKeys.Distinct().Count() == windowKeys.Count, $"the window's three tabs have each of the 340 settings once ({windowKeys.Count} lines, {windowKeys.Distinct().Count()} different)");
+Check(windowKeys.Count == SpellCatalog.Settings.Count && windowKeys.Distinct().Count() == windowKeys.Count, $"the window's three tabs have each of the 342 settings once ({windowKeys.Count} lines, {windowKeys.Distinct().Count()} different)");
 Check(SpellCatalog.Settings.All(setting => windowKeys.Contains(setting.Key)), "no setting is missing from the window");
 Check(string.Join(", ", SpellCatalog.WindowSections.Select(section => section.Name)) == "General, Fire, Ice, Lightning, Shroud, Summons, Others, Items", "the sections are General, Fire, Ice, Lightning, Shroud, Summons, Others, Items");
 Check(SpellCatalog.WindowSpells.Where(spell => spell.IconItem != null).All(spell => spell.Lines[0].Key == SpellCatalog.CostKey(spell.Spell)), "every spell's card starts with its Mana Cost");
@@ -280,6 +280,9 @@ if (args.Length > 0)
     foreach (SummonCast cast in SpellCatalog.SummonCasts)
     {
         Check(casts.Contains(cast.SequenceName), $"the cast {cast.SequenceName} is in the game's data");
+        string? castFile = Directory.GetFiles(Path.Combine(args[0], "actor.ActorSequenceResource"), cast.SequenceName + "__*.json").FirstOrDefault();
+        int castEvents = castFile == null ? 0 : File.ReadAllText(castFile).Split("\"keen::actor::" + cast.EventType + "\"").Length - 1;
+        Check(castEvents == cast.Events, $"the cast {cast.SequenceName} has {cast.Events} {cast.EventType} (found {castEvents})");
     }
     Check(ItemCount(SpellCatalog.ChainLightningItem) == 5, "Chain Lightning has 5 items");
     foreach (WindowSpell spell in SpellCatalog.WindowSpells.Where(spell => spell.IconItem != null))

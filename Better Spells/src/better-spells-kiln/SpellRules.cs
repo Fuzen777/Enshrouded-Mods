@@ -117,6 +117,14 @@ public static class SpellRules
     public const double KeptWispSphereRadius = 0.05;
     // Skeletons walk off by themselves, so they only need to land apart: a fixed spread while a cast places more than one.
     public const double SkeletonSpreadUnits = 1.0;
+    // Shroud Meteor (1.4.1): its cast drops 5 meteors (one spawn event each, per tier), each landing at random up to 5.5 units from the
+    // cursor. Meteors Per Drop makes each event drop more at once, so the cast and its lock keep their length.
+    public const int MinMeteorsPerDrop = 1;
+    public const int MaxMeteorsPerDrop = 5;
+    public const double MinMeteorSpreadUnits = 0.0;
+    public const double MaxMeteorSpreadUnits = 25.0;
+    public const double MeteorSpreadStep = 0.5;
+    public const double DefaultMeteorSpreadUnits = 5.5;
 
     // Gem stats (1.1.6): multipliers from x0.1 to x10; a time never goes below 0.1 s. Chances take percentage points (capped at 0
     // and 100%), summon levels whole levels.

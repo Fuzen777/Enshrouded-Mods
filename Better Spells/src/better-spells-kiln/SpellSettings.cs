@@ -284,6 +284,16 @@ public sealed class SpellSettings
     [Range(SpellRules.MinRadius, SpellRules.MaxRadius, SpellRules.RadiusStep)]
     public double ShroudMeteorRadiusMultiplier { get; set; } = SpellRules.DefaultRadius;
 
+    [ConfigKey("shroudMeteorsPerDrop")]
+    [Comment("Shroud Meteors Per Drop. A cast drops its meteors in 5 drops; each drop places this many at once (5 per cast in the game). The cast keeps its length and pays its mana once.")]
+    [Range(SpellRules.MinMeteorsPerDrop, SpellRules.MaxMeteorsPerDrop, 1)]
+    public int ShroudMeteorsPerDrop { get; set; } = 1;
+
+    [ConfigKey("shroudMeteorSpread")]
+    [Comment("Shroud Meteor Spread (units). How far from the cursor each meteor may land, in the game's own distance units (5.5 in the game). Step 0.5.")]
+    [Range(SpellRules.MinMeteorSpreadUnits, SpellRules.MaxMeteorSpreadUnits, SpellRules.MeteorSpreadStep)]
+    public double ShroudMeteorSpread { get; set; } = SpellRules.DefaultMeteorSpreadUnits;
+
     [ConfigKey("shroudMeteorVisual")]
     [Comment("Shroud Meteor Visual. The explosion's look grows with Shroud Meteor Radius.")]
     public bool ShroudMeteorVisual { get; set; } = true;

@@ -1497,17 +1497,21 @@ public sealed class BetterSpellsMod : Mod
         return _areaTemplates.FindAll(template => templateName.IsMatch(template.Name));
     }
 
-    // Skeletons and Totems Per Cast and Totem Spread: the counts and the spread of each summon cast's spawn event. Skeletons walk off by
-    // themselves, so they get a fixed spread that only keeps them from landing on one spot.
+    // Skeletons and Totems Per Cast, Totem Spread, and Shroud Meteor's Meteors Per Drop and Spread: the counts and the spread of each
+    // summon cast's spawn event. Skeletons walk off by themselves, so they get a fixed spread that only keeps them from landing on one spot.
     private void ApplySummons()
     {
         foreach (SummonCast cast in SpellCatalog.SummonCasts)
         {
             SettingInfo setting = SpellCatalog.Setting(cast.CountKey);
             double count = Value(cast.CountKey);
-            // Totems stand where they land, so they get Totem Spread; skeletons and skull vessels move off by themselves: 1 unit.
-            double spread = cast.CountKey == SpellCatalog.TotemsPerCastKey ? Value(SpellCatalog.SummonSpreadKey) : SpellRules.SkeletonSpreadUnits;
-            Begin($"{cast.SequenceName}: {setting.Format(count)} per cast, spread {SpellCatalog.Setting(SpellCatalog.SummonSpreadKey).Format(spread)}");
+            // Totems stand where they land, so they get Totem Spread; skeletons and skull vessels move off by themselves: 1 unit. A cast
+            // with its own spread setting (Shroud Meteor) takes it whatever the count, and the game's own spread at its default.
+            SettingInfo spreadSetting = SpellCatalog.Setting(cast.SpreadKey ?? SpellCatalog.SummonSpreadKey);
+            double spread = cast.SpreadKey != null ? Value(cast.SpreadKey)
+                : cast.CountKey == SpellCatalog.TotemsPerCastKey ? Value(SpellCatalog.SummonSpreadKey) : SpellRules.SkeletonSpreadUnits;
+            bool ownSpread = cast.SpreadKey != null;
+            Begin($"{cast.SequenceName}: {setting.Format(count)} per {(ownSpread ? "drop" : "cast")}, spread {spreadSetting.Format(spread)}");
             GameDataEntry? sequence = Content.Sequences.Get(cast.SequenceName);
             if (sequence == null)
             {
@@ -1521,7 +1525,8 @@ public sealed class BetterSpellsMod : Mod
                     string spawnEvent = string.Create(CultureInfo.InvariantCulture, $"events[{cast.EventType}#{eventIndex}]");
                     PutNumber(sequence, spawnEvent + ".maxSpawnCount", game => count > 1 ? count : game, whole: true);
                     PutNumber(sequence, spawnEvent + ".minSpawnCount", game => count > 1 ? count : game, whole: true);
-                    PutNumber(sequence, spawnEvent + ".randomSpawnRadius.maxRadius", game => count > 1 ? spread : game);
+                    PutNumber(sequence, spawnEvent + ".randomSpawnRadius.maxRadius",
+                        game => ownSpread ? (spread == spreadSetting.Default ? game : spread) : count > 1 ? spread : game);
                 }
             }
             End();
