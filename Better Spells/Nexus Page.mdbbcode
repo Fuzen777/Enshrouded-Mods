@@ -97,7 +97,7 @@ The key can be changed in the Keys tab of Kiln’s menu (**Open Settings Window*
 
 ### Compatibility
 
-- Made and tested in single player and in worlds you host. Not tested on dedicated servers.
+- Made and tested in single-player and in worlds you host. Not tested on dedicated servers.
 - Other mods that change the same spell values will stack with these or overwrite them.
 - Gem damage is decided by the host. Other players only see the new numbers in tooltips if they run Kiln too.
 

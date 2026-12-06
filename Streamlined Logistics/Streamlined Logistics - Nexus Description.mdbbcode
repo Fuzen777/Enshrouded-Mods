@@ -101,7 +101,7 @@ Your backpack and the current base’s chests are always used first, and each of
 
 ## Getting Started
 
-1. Load a world you host (single player counts) and press **F2**.
+1. Load a world you host (single-player counts) and press **F2**.
 2. In the **Chests** tab, tick the chests you want or press **Link Nearby Chests**. **Link Chest** in a chest’s own screen works too. Linking moves nothing. Only Magic Chests are offered by default ; **Link Regular Chests** in the settings adds the others.
 3. Name your chests from that same tab, or turn on **Auto-Name Chests** and leave a few unnamed ones around.
 4. Press **Re-Sort Chests** once. From then on, Quick Deposit keeps everything in place.
@@ -126,7 +126,7 @@ To update, check with Kiln, or download the newest version and install it the sa
 
 ### Compatibility
 
-- **Hosted worlds only** for now : single player, or you as the host. Joining someone else’s world and dedicated servers aren’t supported yet.
+- **Hosted worlds only** for now : single-player, or you as the host. Joining someone else’s world and dedicated servers aren’t supported yet.
 - **Cross-Base Storage** isn’t needed : crafting from linked chests is built in.
 - **XHL-Remote Chest** - Streamlined Logistics replaces it and doesn’t need XHL-Core. They don’t share links, and I wouldn’t run both.
 - **Quick Deposit (Greeneye)** - while it’s installed and enabled, this mod’s own G G deposit stands down and leaves the job to it. If its **chestsort\_categories.json** sits next to the game’s exe, your categories are read from it and follow your edits.
