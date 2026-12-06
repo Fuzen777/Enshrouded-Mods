@@ -83,12 +83,14 @@ Don’t run both : they change the same HUD lists. If you’re switching from 
 
 ---
 
-## Requirements
+## Technical
+
+### Requirements
 
 - [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.31 or newer**. With **0.2.0-dev.31.21 or newer**, the HUD list stays in place while you switch, and the grimoire can open next to Better Spells.
 - In multiplayer, the server (or the host) needs Kiln and Grimoire, and so does each player who wants a grimoire.
 
-## Installation
+### Installation
 
 1. Close the game.
 2. Drop the archive on Kiln.

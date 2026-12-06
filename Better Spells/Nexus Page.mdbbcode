@@ -81,11 +81,13 @@ Not everything was thoroughly tested since there are *a lot* of different effect
 
 ---
 
-## Requirements
+## Technical
+
+### Requirements
 
 - [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.31.16 or newer**.
 
-## Installation
+### Installation
 
 1. Close the game.
 2. Drop the archive on Kiln.
@@ -93,13 +95,13 @@ Not everything was thoroughly tested since there are *a lot* of different effect
 
 The key can be changed in the Keys tab of Kiln’s menu (**Open Settings Window**). Your settings live in Kiln’s profile and survive mod updates.
 
-## Compatibility
+### Compatibility
 
 - Made and tested in single player and in worlds you host. Not tested on dedicated servers.
 - Other mods that change the same spell values will stack with these or overwrite them.
 - Gem damage is decided by the host. Other players only see the new numbers in tooltips if they run Kiln too.
 
-## Known Limitations
+### Known Limitations
 
 - Damage multiplies the spell’s own share of the damage, not your staff’s.
 - Shroud Meteor’s ground cursor keeps its size when you raise its Radius (the impact area does grow). Growing it increased the terrain destruction area, which led to temporary freezes. Fun, but not something you’d actually want to deal with.
