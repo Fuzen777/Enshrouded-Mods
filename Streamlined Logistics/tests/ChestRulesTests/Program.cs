@@ -607,6 +607,34 @@ Check(ownTree.SectionsOfChestName("Boss Loot").SetEquals(new[] { OwnSection("Cus
 Check(ownTree.Place(103, 0, null).Section == OwnSection("Placeables/Stations") && ownTree.IsHidden(OwnSection("Materials/Ores"), hiddenKeys) && !ownTree.IsHidden(OwnSection("Custom/Boss Loot"), hiddenKeys),
     "table items keep their place after the sort; own categories are not hidden with Materials");
 
+// Editing the category file from the window (1.2.6): everything else in the file stays, in its order.
+const string editText = """
+{ "_readme": ["Edit 'freely'."],
+  "categories": { "Ores": {"words": ["materials"], "items": ["Material_*_Ore"], "rest": false}, "Boss Loot": {"items": ["*_Boss_*"]} } }
+""";
+bool EditRead(string text, out CategoryTable table) => CategoryTable.TryParse(text, out table, out _);
+Check(CategoryFileEditor.TryAdd(editText, "  My   Stuff ", "Custom", out string added, out string addError) && EditRead(added, out CategoryTable addedTable)
+    && addedTable.Names.Count == 3 && addedTable.Names[2] == "My Stuff" && addedTable.GroupOf(2) == "" && added.Contains("Edit 'freely'.") && added.Contains("\"rest\": false"),
+    "a new category goes last, with a clean name and no group field for Custom; the readme and other fields stay: " + addError);
+Check(!CategoryFileEditor.TryAdd(editText, "boss loot", "", out _, out string dupError) && dupError.Contains("Boss Loot") && !CategoryFileEditor.TryAdd(editText, " ", "", out _, out _)
+    && !CategoryFileEditor.TryAdd(editText, new string('x', 41), "", out _, out _) && !CategoryFileEditor.TryAdd("{}", "A", "", out _, out _), "names must be new, not empty, not too long; the file must have categories");
+Check(CategoryFileEditor.TryRename(editText, "ores", "Metals", out string renamed, out _) && EditRead(renamed, out CategoryTable renamedTable) && renamedTable.Names[0] == "Metals"
+    && renamedTable.Names[1] == "Boss Loot" && renamedTable.MaterialFlags()[0] && CategoryFileEditor.TryRename(editText, "Ores", "ORES", out string recased, out _) && recased.Contains("\"ORES\"")
+    && !CategoryFileEditor.TryRename(editText, "Ores", "Boss Loot", out _, out _), "a rename keeps the place and content; a new case of the same name is fine, another category's name is not");
+Check(CategoryFileEditor.TryDelete(editText, "Boss Loot", out string deleted, out _) && EditRead(deleted, out CategoryTable deletedTable) && deletedTable.Names.Count == 1
+    && !CategoryFileEditor.TryDelete(editText, "Nope", out _, out _), "a category can be deleted");
+Check(CategoryFileEditor.TrySetGroup(editText, "Boss Loot", " Gear ", out string grouped, out _) && EditRead(grouped, out CategoryTable groupedTable) && groupedTable.GroupOf(1) == "Gear"
+    && CategoryFileEditor.TrySetGroup(grouped, "Boss Loot", "Custom", out string ungrouped, out _) && EditRead(ungrouped, out CategoryTable ungroupedTable) && ungroupedTable.GroupOf(1) == "",
+    "the group is set, and Custom removes it");
+Check(CategoryFileEditor.TrySetItem(editText, "Boss Loot", "Sword_T2", true, out string withSword, out _) && EditRead(withSword, out CategoryTable swordTable)
+    && swordTable.BitsOf(1, "Sword_T2") == 0b10 && CategoryFileEditor.TrySetItem(withSword, "Boss Loot", "Sword_T2", true, out string twice, out _) && twice == withSword
+    && CategoryFileEditor.TrySetItem(withSword, "Boss Loot", "sword_t2", false, out string noSword, out _) && EditRead(noSword, out CategoryTable noSwordTable)
+    && noSwordTable.BitsOf(1, "Sword_T2") == 0 && !noSword.Contains("Sword_T2", StringComparison.OrdinalIgnoreCase), "an item goes in by name, once, and out again without a trace");
+Check(CategoryFileEditor.TrySetItem(editText, "Boss Loot", "Axe_Boss_T5", false, out string noAxe, out _) && EditRead(noAxe, out CategoryTable noAxeTable)
+    && noAxeTable.BitsOf(1, "Axe_Boss_T5") == 0 && noAxeTable.BitsOf(1, "Bow_Boss_T5") == 0b10 && noAxe.Contains("-Axe_Boss_T5")
+    && CategoryFileEditor.TrySetItem(noAxe, "Boss Loot", "Axe_Boss_T5", true, out string axeBack, out _) && EditRead(axeBack, out CategoryTable axeBackTable)
+    && axeBackTable.BitsOf(1, "Axe_Boss_T5") == 0b10 && !axeBack.Contains("Axe_Boss_T5\""), "an item a pattern takes goes out with a - entry, and back in by dropping it");
+
 var treeState = new StoredState { HiddenTreeChosen = true };
 treeState.HiddenTree.Add("Materials");
 treeState.Collapsed.Add("Gear/Weapons");

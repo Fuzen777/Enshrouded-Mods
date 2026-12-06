@@ -132,7 +132,10 @@ public sealed class StreamlinedLogisticsMod : Mod
     private sealed record Snapshot(IReadOnlyList<ChestView> Chests, IReadOnlyList<ItemSection> Grouped, IReadOnlyList<ItemSection> ByChest, IReadOnlyList<ItemSection> Carried,
         IReadOnlyList<RowView> Stranded, IReadOnlyList<CategoryView> Categories, ulong HiddenCategories, int StoredItemCount, string Summary, string ChestsNote,
         string CategoriesNote, bool GridView, bool IncludeHotbar, bool Ungrouped, IReadOnlySet<int>? HiddenSections = null,
-        IReadOnlyList<string>? SectionGroups = null);
+        IReadOnlyList<string>? SectionGroups = null, IReadOnlyList<OwnCategory>? OwnCategories = null, IReadOnlyList<string>? GroupChoices = null);
+
+    /// <summary>A category of the player's own in the category file (since 1.2.6): its name, group and bit in the rows' Categories.</summary>
+    private sealed record OwnCategory(string Name, string Group, ulong Bit, int ItemCount);
 
     /// <summary>A chest to mark in the world. UntilTick 0: the time starts when the screen closes.</summary>
     private sealed record Highlight(WorldPosition Center, string Label, long UntilTick, uint Entity);
@@ -330,6 +333,11 @@ public sealed class StreamlinedLogisticsMod : Mod
     private string _search = "";
     private bool _favoritesOnly;
     private bool _showHidden;
+    // The Categories tab's editor of the player's own categories (since 1.2.6), on Kiln's render thread.
+    private string _newCategoryName = "";
+    private string? _renamingCategory;
+    private string _categoryRenameText = "";
+    private string? _deletingCategory;
     private Side _selectedSide;
     private string? _selectedKey;
     private bool _cellRightClicked;
@@ -756,7 +764,7 @@ public sealed class StreamlinedLogisticsMod : Mod
                 : "Only Magic Chests are listed. Link Regular Chests in the Settings tab lists regular chests too.";
         _snapshot = new Snapshot(chestViews, grouped, byChest, carried, ToRowViews(strandedRows, null, ""), categoryViews, hiddenCategories, storedRows.Count,
             summary, chestsNote, _categoriesNote, _state.GridView, _state.IncludeHotbar, _state.Ungrouped, _tree != null ? HiddenSections() : null,
-            _tree != null ? SectionGroupNames() : null);
+            _tree != null ? SectionGroupNames() : null, OwnCategoryViews(storedRows), GroupChoices());
         var shownRows = new List<ItemRow>(storedRows);
         foreach (ItemSection section in carried)
         {
@@ -2211,6 +2219,166 @@ public sealed class StreamlinedLogisticsMod : Mod
             _treeBroken = true;
             Problem($"the category table could not be read: {problem.Message}");
         }
+    }
+
+    // ---- The player's own categories, edited from the Categories tab (since 1.2.6). Each change is written to the category file in
+    // the game folder (made from the bundled copy the first time), and read back like any edit of the file. ----
+
+    private List<OwnCategory> OwnCategoryViews(IReadOnlyList<ItemRow> storedRows)
+    {
+        var own = new List<OwnCategory>();
+        if (_categories == null)
+        {
+            return own;
+        }
+        IReadOnlyList<string?> groups = _categories.CustomGroups(BundledCategories());
+        for (int category = 0; category < groups.Count; category++)
+        {
+            if (groups[category] is not { } group)
+            {
+                continue;
+            }
+            ulong bit = 1ul << category;
+            int count = 0;
+            foreach (ItemRow row in storedRows)
+            {
+                if ((row.Categories & bit) != 0)
+                {
+                    count++;
+                }
+            }
+            own.Add(new OwnCategory(_categories.Names[category], group, bit, count));
+        }
+        return own;
+    }
+
+    // The groups a category of the player's own can go under: Custom first, then the tree's.
+    private List<string> GroupChoices()
+    {
+        var choices = new List<string> { CategoryTree.CustomGroup };
+        if (_tree != null)
+        {
+            foreach (string group in _tree.Groups)
+            {
+                if (!choices.Contains(group))
+                {
+                    choices.Add(group);
+                }
+            }
+        }
+        return choices;
+    }
+
+    private string CategoriesFilePath()
+    {
+        return Path.Combine(Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory, CategoriesFileName);
+    }
+
+    // A name the bundled list already has ("Weapons", "Ores") would not be the player's own, so it can't be given here.
+    private string? ReservedNameProblem(string name)
+    {
+        string clean = CategoryFileEditor.CleanName(name);
+        CategoryTable? bundled = BundledCategories();
+        if (bundled != null && bundled.BitsOfNames(new[] { clean }) != 0)
+        {
+            return $"\"{clean}\" is one of the bundled categories: choose another name";
+        }
+        return null;
+    }
+
+    private delegate bool CategoryEdit(string text, out string result, out string error);
+
+    private Task EditCategoryFile(string done, CategoryEdit edit)
+    {
+        string path = CategoriesFilePath();
+        try
+        {
+            string? text = null;
+            if (File.Exists(path))
+            {
+                text = File.ReadAllText(path);
+            }
+            else
+            {
+                using Stream? bundled = typeof(StreamlinedLogisticsMod).Assembly.GetManifestResourceStream(BundledCategoriesResource);
+                using StreamReader? reader = bundled != null ? new StreamReader(bundled) : null;
+                text = reader?.ReadToEnd();
+            }
+            if (text == null)
+            {
+                _status = "The category file could not be found.";
+                return Task.CompletedTask;
+            }
+            if (!edit(text, out string result, out string error))
+            {
+                _status = "Not changed: " + error + ".";
+                return Task.CompletedTask;
+            }
+            if (result != text)
+            {
+                File.WriteAllText(path, result);
+                Log.Info($"category file {path}: {done}");
+            }
+            _categoriesFileTime = default;
+            LoadCategoriesIfChanged();
+            _status = done;
+        }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
+        {
+            _status = $"The category file could not be written: {problem.Message}";
+            Problem($"{path} could not be written: {problem.Message}");
+        }
+        return Task.CompletedTask;
+    }
+
+    private Task AddOwnCategory(string name)
+    {
+        string? reserved = ReservedNameProblem(name);
+        if (reserved != null)
+        {
+            _status = "Not added: " + reserved + ".";
+            return Task.CompletedTask;
+        }
+        string clean = CategoryFileEditor.CleanName(name);
+        return EditCategoryFile($"Category \"{clean}\" added under {CategoryTree.CustomGroup}. Select an item on the Items tab to put it in.",
+            (string text, out string result, out string error) => CategoryFileEditor.TryAdd(text, clean, CategoryTree.CustomGroup, out result, out error));
+    }
+
+    private Task RenameOwnCategory(string name, string newName)
+    {
+        string clean = CategoryFileEditor.CleanName(newName);
+        string? reserved = ReservedNameProblem(clean);
+        if (reserved != null)
+        {
+            _status = "Not renamed: " + reserved + ".";
+            return Task.CompletedTask;
+        }
+        return EditCategoryFile($"Category \"{name}\" renamed \"{clean}\". Chests named \"{name}\" keep their name: rename them on the Chests tab.",
+            (string text, out string result, out string error) => CategoryFileEditor.TryRename(text, name, clean, out result, out error));
+    }
+
+    private Task DeleteOwnCategory(string name)
+    {
+        return EditCategoryFile($"Category \"{name}\" deleted. Its items go back to their usual categories.",
+            (string text, out string result, out string error) => CategoryFileEditor.TryDelete(text, name, out result, out error));
+    }
+
+    private Task SetOwnCategoryGroup(string name, string group)
+    {
+        return EditCategoryFile($"Category \"{name}\" now shows under {group}.",
+            (string text, out string result, out string error) => CategoryFileEditor.TrySetGroup(text, name, group, out result, out error));
+    }
+
+    private Task SetItemInOwnCategory(uint item, string itemName, string name, bool isIn)
+    {
+        string? debugName = Items.Get(new ItemId(item))?.Name;
+        if (string.IsNullOrWhiteSpace(debugName) || _toolEntries.ContainsKey(item))
+        {
+            _status = $"{itemName} can't be put in a category: the game gives it no name the file can use.";
+            return Task.CompletedTask;
+        }
+        return EditCategoryFile(isIn ? $"{itemName} is now in \"{name}\"." : $"{itemName} is no longer in \"{name}\".",
+            (string text, out string result, out string error) => CategoryFileEditor.TrySetItem(text, name, debugName, isIn, out result, out error));
     }
 
     private CategoryTable? BundledCategories()
@@ -5147,6 +5315,7 @@ public sealed class StreamlinedLogisticsMod : Mod
             }
             ui.SameLine();
             DrawFavoriteCheckbox(ui, row, "Favorite");
+            DrawOwnCategoryChoice(ui, snapshot, row, selected.Label);
         }
     }
 
@@ -5515,6 +5684,11 @@ public sealed class StreamlinedLogisticsMod : Mod
             ui.TextDisabled("Materials are sorted by the category file's material categories: " + snapshot.CategoriesNote);
         }
         ui.TextDisabled(snapshot.CategoriesNote);
+        if (tree && snapshot.OwnCategories != null)
+        {
+            DrawOwnCategories(ui, snapshot.OwnCategories, snapshot.GroupChoices ?? new[] { CategoryTree.CustomGroup });
+        }
+        ui.Separator("All Categories");
         if (ui.BeginChild("categories", 0, 0))
         {
             if (ui.BeginTable("category-rows", "Shown", "Category", "Items In Linked Chests", "Chest Named For It", "Free Slots"))
@@ -5567,6 +5741,164 @@ public sealed class StreamlinedLogisticsMod : Mod
             }
         }
         ui.EndChild();
+    }
+
+    // The player's own categories (since 1.2.6): add one, then per category its group, Rename and Delete. Items are put in from the
+    // Items tab's selected item. Every change is written to chestsort_categories.json in the game folder.
+    private void DrawOwnCategories(UiDraw ui, IReadOnlyList<OwnCategory> own, IReadOnlyList<string> groupChoices)
+    {
+        ui.Separator("Your Categories");
+        ui.NextItemWidth(220 * ui.Scale);
+        ui.InputText("##new-category", ref _newCategoryName, CategoryFileEditor.MaxNameLength);
+        ui.Tooltip("The name of a new category of your own. A chest given this name collects its items.");
+        ui.SameLine();
+        if (ui.Button("Add Category") && CategoryFileEditor.CleanName(_newCategoryName).Length > 0)
+        {
+            string name = _newCategoryName;
+            _newCategoryName = "";
+            Post(() => AddOwnCategory(name));
+        }
+        ui.Tooltip("Adds an empty category under Custom.\nSelect an item on the Items tab to put it in, or take it out.");
+        if (own.Count == 0)
+        {
+            ui.TextDisabled("No categories of your own yet.");
+            return;
+        }
+        if (!ui.BeginTable("own-category-rows", "Category", "Group", "Items In Linked Chests", "Edit"))
+        {
+            return;
+        }
+        foreach (OwnCategory category in own)
+        {
+            using (ui.Id("own:" + category.Name))
+            {
+                ui.NextRow();
+                ui.NextColumn();
+                if (_renamingCategory == category.Name)
+                {
+                    ui.NextItemWidth(Math.Max(ui.Cursor.AvailWidth, 120 * ui.Scale));
+                    ui.InputText("##rename", ref _categoryRenameText, CategoryFileEditor.MaxNameLength);
+                }
+                else
+                {
+                    ui.Text(category.Name);
+                }
+                ui.NextColumn();
+                int group = 0;
+                for (int choice = 0; choice < groupChoices.Count; choice++)
+                {
+                    if (string.Equals(groupChoices[choice], category.Group, StringComparison.OrdinalIgnoreCase))
+                    {
+                        group = choice;
+                    }
+                }
+                IReadOnlyList<string> choices = groupChoices;
+                if (!ContainsIgnoringCase(groupChoices, category.Group))
+                {
+                    var withOwn = new List<string>(groupChoices) { category.Group };
+                    choices = withOwn;
+                    group = withOwn.Count - 1;
+                }
+                int chosen = group;
+                ui.NextItemWidth(Math.Max(ui.Cursor.AvailWidth, 120 * ui.Scale));
+                if (ui.Combo("##group", ref chosen, choices) && chosen != group)
+                {
+                    string name = category.Name;
+                    string newGroup = choices[chosen];
+                    Post(() => SetOwnCategoryGroup(name, newGroup));
+                }
+                ui.Tooltip("The group it shows under: its tab, and where it sits in the list.");
+                ui.NextColumn();
+                ui.Text(category.ItemCount.ToString(CultureInfo.InvariantCulture));
+                ui.NextColumn();
+                if (_renamingCategory == category.Name)
+                {
+                    if (ui.SmallButton("Save"))
+                    {
+                        string name = category.Name;
+                        string newName = _categoryRenameText;
+                        _renamingCategory = null;
+                        if (CategoryFileEditor.CleanName(newName) != name)
+                        {
+                            Post(() => RenameOwnCategory(name, newName));
+                        }
+                    }
+                    ui.SameLine();
+                    if (ui.SmallButton("Cancel"))
+                    {
+                        _renamingCategory = null;
+                    }
+                }
+                else if (_deletingCategory == category.Name)
+                {
+                    if (ui.SmallButton("Confirm Delete"))
+                    {
+                        string name = category.Name;
+                        _deletingCategory = null;
+                        Post(() => DeleteOwnCategory(name));
+                    }
+                    ui.SameLine();
+                    if (ui.SmallButton("Cancel"))
+                    {
+                        _deletingCategory = null;
+                    }
+                }
+                else
+                {
+                    if (ui.SmallButton("Rename"))
+                    {
+                        _renamingCategory = category.Name;
+                        _categoryRenameText = category.Name;
+                        _deletingCategory = null;
+                    }
+                    ui.SameLine();
+                    if (ui.SmallButton("Delete"))
+                    {
+                        _deletingCategory = category.Name;
+                        _renamingCategory = null;
+                    }
+                    ui.Tooltip("Deletes the category. Its items go back to their usual categories.");
+                }
+            }
+        }
+        ui.EndTable();
+    }
+
+    private static bool ContainsIgnoringCase(IReadOnlyList<string> list, string value)
+    {
+        foreach (string entry in list)
+        {
+            if (string.Equals(entry, value, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // The selected item's place in the player's own categories (since 1.2.6): a list of Add To / Remove From each.
+    private void DrawOwnCategoryChoice(UiDraw ui, Snapshot snapshot, ItemRow row, string label)
+    {
+        if (snapshot.OwnCategories is not { Count: > 0 } own || _toolEntries.ContainsKey(row.Item))
+        {
+            return;
+        }
+        var choices = new List<string>(own.Count + 1) { "Your Categories" };
+        foreach (OwnCategory category in own)
+        {
+            choices.Add(((row.Categories & category.Bit) != 0 ? "Remove From " : "Add To ") + category.Name);
+        }
+        ui.SameLine();
+        int chosen = 0;
+        ui.NextItemWidth(180 * ui.Scale);
+        if (ui.Combo("##own-category", ref chosen, choices) && chosen > 0)
+        {
+            OwnCategory category = own[chosen - 1];
+            bool isIn = (row.Categories & category.Bit) == 0;
+            uint item = row.Item;
+            Post(() => SetItemInOwnCategory(item, label, category.Name, isIn));
+        }
+        ui.Tooltip("Puts this item in one of your own categories, or takes it out.\nThe Categories tab adds, renames and deletes them.");
     }
 
     // A chest's name as a list of the category names (since 0.10.16): choosing one renames the chest, so Quick Deposit and

@@ -13,6 +13,7 @@
     <Compile Include="..\..\src\ChestRules.cs" Link="ChestRules.cs" />
     <Compile Include="..\..\src\ChestCategories.cs" Link="ChestCategories.cs" />
     <Compile Include="..\..\src\CategoryTree.cs" Link="CategoryTree.cs" />
+    <Compile Include="..\..\src\CategoryFileEditor.cs" Link="CategoryFileEditor.cs" />
   </ItemGroup>
 
 </Project>
