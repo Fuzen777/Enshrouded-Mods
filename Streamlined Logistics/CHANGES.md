@@ -7,6 +7,13 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` copies it to `<game>\kiln\mods\streamlined-logistics`, where Kiln loads it as a drop-in (game closed).
 
 
+## 1.2.8
+
+- **Choose Items for your own categories on the Categories tab** (the user, 6 Dec 2026: "there is no way to add items to a custom category"). 1.2.6 put Add To / Remove From in the selected item's bar, which the Items tab only draws in Grid View, so List View had no way to fill a category. Each of your categories now has a **Choose Items** button: below the list, **Items In <name>** shows every item of the linked chests, hotbars and backpack once, with a search field (every word must be in the name) and a checkbox each, the category's own items first. Ticking or unticking writes the file as before (`SetItemInOwnCategory`). Only items you have are listed. The Grid View dropdown stays.
+
+> [!warning]
+> Not yet seen in game.
+
 ## 1.2.7
 
 - **Always Tidy** (Koma GAME-001: auto-deposit as soon as an item is looted, debounced so a burst of loot gives one deposit; reconsider the 10 s cooldown and what happens when nothing fits). New setting **Always Tidy** (`alwaysTidy`, off by default, needs Quick Deposit but not Auto Quick Deposit): every loot (the same pickups Auto Quick Deposit counts) starts a wait of **Tidy Delay (s)** (`tidyDelaySeconds`, 1 to 10, default 2), each new loot restarts it, and when it ends a quiet quick deposit runs whatever the free slots. It waits another delay while the mod is moving items or an inventory or the mod's screen is open, and still waits for Auto Salvage's queue. Its deposits show no summary toast and send no chat report (the report file and kiln.log still get them, and the chests are still lit); instead, what no linked chest took is named once in a warning toast (with the naming hint when a chest name is missing) and in kiln.log, and named again only after a deposit where it did not stay (`StayedWarning`).

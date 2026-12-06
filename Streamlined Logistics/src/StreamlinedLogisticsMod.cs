@@ -340,6 +340,9 @@ public sealed class StreamlinedLogisticsMod : Mod
     private string? _renamingCategory;
     private string _categoryRenameText = "";
     private string? _deletingCategory;
+    // The category whose items are being chosen below the list (since 1.2.8), and that list's search.
+    private string? _pickingCategory;
+    private string _pickSearch = "";
     private Side _selectedSide;
     private string? _selectedKey;
     private bool _cellRightClicked;
@@ -5786,7 +5789,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         ui.TextDisabled(snapshot.CategoriesNote);
         if (tree && snapshot.OwnCategories != null)
         {
-            DrawOwnCategories(ui, snapshot.OwnCategories, snapshot.GroupChoices ?? new[] { CategoryTree.CustomGroup });
+            DrawOwnCategories(ui, snapshot, snapshot.OwnCategories, snapshot.GroupChoices ?? new[] { CategoryTree.CustomGroup });
         }
         ui.Separator("All Categories");
         if (ui.BeginChild("categories", 0, 0))
@@ -5845,7 +5848,7 @@ public sealed class StreamlinedLogisticsMod : Mod
 
     // The player's own categories (since 1.2.6): add one, then per category its group, Rename and Delete. Items are put in from the
     // Items tab's selected item. Every change is written to chestsort_categories.json in the game folder.
-    private void DrawOwnCategories(UiDraw ui, IReadOnlyList<OwnCategory> own, IReadOnlyList<string> groupChoices)
+    private void DrawOwnCategories(UiDraw ui, Snapshot snapshot, IReadOnlyList<OwnCategory> own, IReadOnlyList<string> groupChoices)
     {
         ui.Separator("Your Categories");
         ui.NextItemWidth(220 * ui.Scale);
@@ -5945,6 +5948,14 @@ public sealed class StreamlinedLogisticsMod : Mod
                 }
                 else
                 {
+                    bool picking = _pickingCategory == category.Name;
+                    if (ui.SmallButton(picking ? "Done" : "Choose Items"))
+                    {
+                        _pickingCategory = picking ? null : category.Name;
+                        _pickSearch = "";
+                    }
+                    ui.Tooltip("Lists the items of your linked chests, hotbars and backpack, to tick the ones this category takes.");
+                    ui.SameLine();
                     if (ui.SmallButton("Rename"))
                     {
                         _renamingCategory = category.Name;
@@ -5962,6 +5973,89 @@ public sealed class StreamlinedLogisticsMod : Mod
             }
         }
         ui.EndTable();
+        OwnCategory? picked = null;
+        foreach (OwnCategory category in own)
+        {
+            if (category.Name == _pickingCategory)
+            {
+                picked = category;
+            }
+        }
+        if (picked != null)
+        {
+            DrawItemPicker(ui, snapshot, picked);
+        }
+        else
+        {
+            _pickingCategory = null;
+        }
+    }
+
+    // The items a category of the player's own can be given (since 1.2.8): every item of the linked chests, the hotbars and the
+    // backpack, once each, by name, with a checkbox. The search keeps the rows whose name has every word typed.
+    private void DrawItemPicker(UiDraw ui, Snapshot snapshot, OwnCategory category)
+    {
+        ui.Separator("Items In " + category.Name);
+        ui.NextItemWidth(220 * ui.Scale);
+        ui.InputText("Search##pick-search", ref _pickSearch, 64);
+        ui.SameLine();
+        if (ui.Button("Done##pick-done"))
+        {
+            _pickingCategory = null;
+            return;
+        }
+        var seen = new HashSet<uint>();
+        var rows = new List<RowView>();
+        foreach (IReadOnlyList<ItemSection> sections in new[] { StoredSections(snapshot), snapshot.Carried })
+        {
+            foreach (ItemSection section in sections)
+            {
+                foreach (RowView view in section.Rows)
+                {
+                    if (!_toolEntries.ContainsKey(view.Row.Item) && seen.Add(view.Row.Item))
+                    {
+                        rows.Add(view);
+                    }
+                }
+            }
+        }
+        string[] words = _pickSearch.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        rows.RemoveAll(view => !Array.TrueForAll(words, word => view.Row.Name.Contains(word, StringComparison.OrdinalIgnoreCase)));
+        // Its items first, then by name.
+        rows.Sort((left, right) =>
+        {
+            bool leftIn = (left.Row.Categories & category.Bit) != 0;
+            bool rightIn = (right.Row.Categories & category.Bit) != 0;
+            return leftIn != rightIn ? (leftIn ? -1 : 1) : string.Compare(left.Row.Name, right.Row.Name, StringComparison.OrdinalIgnoreCase);
+        });
+        if (rows.Count == 0)
+        {
+            ui.TextDisabled(words.Length > 0 ? "No item's name has those words." : "No items in your linked chests, hotbars or backpack.");
+            return;
+        }
+        ui.TextDisabled("Ticked items go to this category. Only items you have are listed: pick one up to add it.");
+        if (ui.BeginChild("pick-items", 0, 260 * ui.Scale))
+        {
+            foreach (RowView view in rows)
+            {
+                using (ui.Id("pick:" + view.Row.Item.ToString(CultureInfo.InvariantCulture)))
+                {
+                    bool isIn = (view.Row.Categories & category.Bit) != 0;
+                    bool ticked = isIn;
+                    ui.ItemIconTrimmed(ShownItem(view.Row.Item), 20 * ui.Scale);
+                    ui.SameLine();
+                    if (ui.Checkbox(view.Row.Name + "##in", ref ticked) && ticked != isIn)
+                    {
+                        uint item = view.Row.Item;
+                        string itemName = view.Row.Name;
+                        string name = category.Name;
+                        bool nowIn = ticked;
+                        Post(() => SetItemInOwnCategory(item, itemName, name, nowIn));
+                    }
+                }
+            }
+        }
+        ui.EndChild();
     }
 
     private static bool ContainsIgnoringCase(IReadOnlyList<string> list, string value)
