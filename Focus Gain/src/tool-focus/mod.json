@@ -1,8 +1,8 @@
 {
   "id": "tool-focus",
   "name": "Focus Gain",
-  "version": "1.0.2",
-  "description": "Felling axes, pickaxes and weapons give more focus per hit, so their special abilities are ready sooner. Tool Focus Multiplier (3 by default) multiplies the normal focus per hit of felling axes and pickaxes, Weapon Focus Multiplier (2 by default) that of every weapon.",
+  "version": "1.0.5",
+  "description": "Felling axes, pickaxes and weapons give more focus per hit, so their special abilities are ready sooner, and the felling axe special reaches further. Tool Focus Multiplier (3 by default) multiplies the normal focus per hit of felling axes and pickaxes, Weapon Focus Multiplier (2 by default) that of every weapon. Felling Axe Special Range (2 by default) multiplies the reach of the felling axe spin.",
   "authors": [
     "Fuzen777"
   ],

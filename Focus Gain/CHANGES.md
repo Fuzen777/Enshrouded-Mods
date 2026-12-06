@@ -1,6 +1,47 @@
 # Focus Gain
 
-Shroudforge Lua mod that makes felling axes, pickaxes and, if you want, weapons give more focus per hit, so their special abilities are ready sooner. Called Tool Focus until 1.0.1; its id is still `tool-focus`. Source in `src\tool-focus`, Vortex zip in `dist`, test in `tests`, Nexus page text in `Nexus Page.txt`.
+Shroudforge Lua mod that makes felling axes, pickaxes and, if you want, weapons give more focus per hit, so their special abilities are ready sooner, and widens the reach of the felling axe special ability. Called Tool Focus until 1.0.1; its id is still `tool-focus`. Source in `src\tool-focus`, Vortex zip in `dist`, test in `tests`, Nexus page text in `Nexus Page.mdbbcode`.
+
+## 1.0.5
+
+- **Pickaxe Special Range** removed. In game the 1.0.4 pickaxe smash didn't work either, so Fuzen chose to drop it (2026-11-14). The setting and all the code behind it are gone: no more copied dig program, impact registry entry or template change. The pickaxe smash keeps the game's own 2.5 m radius.
+- **Felling Axe Special Range** is unchanged (1 to 4 in steps of 0.5, default 2).
+- The `special range` log line now only covers felling axes.
+- What was learned about the pickaxe smash stays in the 1.0.3 and 1.0.4 notes below, in case it's picked up again.
+
+> [!note]
+> Installing 1.0.5 over 1.0.4 in Vortex brings the settings back to their defaults. A Pickaxe Special Range value left over from 1.0.4 does nothing.
+
+---
+
+## 1.0.4
+
+- **Pickaxe Special Range** now works. It goes from 1 to 1.5 in steps of 0.25, default 1.5, so the smash digs a 3.75 m radius instead of 2.5 m.
+- Why 1.0.3's version did nothing: the smash's dig program (`c3b8b9f6`, started by the template `Terraform_Attack_ActiveSkill`) does read `RangeTerraforming::value`, and the changed value read back fine, but the game keeps its own copy of impact programs from before mods run. A second read-only probe pass showed the program's code passes that variable to its terraform call, at the player's cursor.
+- What 1.0.4 does instead: it makes a copy of the dig program under its own fixed guid (`785eab2b-72e0-4604-a1d6-85ce0d04203c`, id = the guid's hash) with the bigger radius, adds it to the game's impact registry (`keen::ImpactRegistryResource`), and points the template's `keen::ecs::Impact` component at it. The original program stays untouched. At 1 nothing is made.
+- Why it stops at 1.5: in test starts with a temporary test mod, a copy at 2.5 m and at 3.75 m gave dirt, while 4.375 m and 5 m dug wider but gave no dirt at all. The game apparently gives no loot once one hit removes too much ground. The pickaxe's own dig damage still reaches the copy (checked by setting the copy's own default to 1: the hole stayed normal).
+- The `special range` log line now says `pickaxes x1.5 (dig radius 2.5 m -> 3.75 m)`. The 1.0.3 warning about other effects sharing the dig program is gone, since the original program no longer changes.
+
+> [!warning]
+> Digging into a hillside fills more of the sphere than flat ground, so x1.5 might hit the no-dirt limit there. Still to be checked in game.
+
+> [!note]
+> Installing 1.0.4 over 1.0.3 in Vortex brings the settings back to their defaults.
+
+---
+
+## 1.0.3
+
+- New **Felling Axe Special Range** setting (F9 menu, 1 to 4 in steps of 0.5, default 2, applies on the next start). The felling axe special is a spin (`Attack_Player_Melee_SpecialAbility_WoodAxe_Chop_WhirlAttack`) that hits 7 times, each time with a 6 x 6 x 1 m box centred on you, so it reaches 3 m. The mod scales the width and height of those boxes, so the spin reaches 6 m at the default. The thickness stays.
+- New **Pickaxe Special Range** setting (same range and default). The pickaxe special (`Attack_Player_Melee_SpecialAbility_Pickaxe_Mine_Smash`) spawns `Terraform_Attack_ActiveSkill`, whose impact program digs a 2.5 m radius (`RangeTerraforming::value`). That variable has no config id, so the mod changes its default in the program's data bytes: 5 m at the default. The pickaxe's own hit box stays as it is.
+- Both specials are found through the tools' own `SpecialAbility` entries, with no fixed ids, and every change is read back after writing. At 1 nothing is written.
+- New log line `special range: ...` with the old and new reach and dig radius. If anything else uses the same spin or the same dig program, a further line names it, since its range changes too.
+- Found with a temporary read-only probe mod (`tool-special-probe`).
+
+> [!note]
+> Installing 1.0.3 over 1.0.2 in Vortex brings all four settings back to their defaults.
+
+---
 
 ## 1.0.2
 

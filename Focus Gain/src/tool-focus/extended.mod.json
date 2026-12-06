@@ -30,11 +30,26 @@
       "applyAt": "restart",
       "restartRequired": true,
       "assetPreparation": true
+    },
+    "fellingAxeSpecialRange": {
+      "value": 2,
+      "label": "Felling Axe Special Range",
+      "description": "The felling axe special (the spin) reaches this many times as far around you (normally 3 m, so 6 m at the default). 1 keeps the game's own reach. Restart required.",
+      "control": "number",
+      "min": 1,
+      "max": 4,
+      "step": 0.5,
+      "applyAt": "restart",
+      "restartRequired": true,
+      "assetPreparation": true
     }
   },
   "changelog": [
     "1.0.0: first version, a Focus Multiplier setting for the focus felling axes and pickaxes give per hit.",
     "1.0.1: renamed from Tool Focus to Focus Gain. New Weapon Focus Multiplier setting for every other item that gives focus per hit; the tool setting is now called Tool Focus Multiplier.",
-    "1.0.2: Weapon Focus Multiplier defaults to 2."
+    "1.0.2: Weapon Focus Multiplier defaults to 2.",
+    "1.0.3: new Felling Axe Special Range and Pickaxe Special Range settings (x2 by default) that widen the area of the felling axe and pickaxe special abilities.",
+    "1.0.4: Pickaxe Special Range now works: it goes from 1 to 1.5 (default 1.5), since a bigger smash gives no dirt.",
+    "1.0.5: Pickaxe Special Range removed, since it didn't work in game. The pickaxe smash keeps the game's own radius; Felling Axe Special Range stays."
   ]
 }

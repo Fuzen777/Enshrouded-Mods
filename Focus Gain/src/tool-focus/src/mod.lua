@@ -1,9 +1,14 @@
 -- Focus Gain (called Tool Focus until 1.0.1, id tool-focus): multiplies the focus that felling axes and
 -- pickaxes give per hit by the "Tool Focus Multiplier" setting, and the focus of every other item that gives
--- focus per hit (weapons) by the "Weapon Focus Multiplier" setting.
+-- focus per hit (weapons) by the "Weapon Focus Multiplier" setting. Since 1.0.3 it also widens the reach of the
+-- felling axe special ability ("Felling Axe Special Range").
 -- Focus is the game's SpecialAbility attribute. Each weapon and tool carries its focus per hit as an
 -- impact config in keen::ItemInfo.impactValues.simple (a Sint32ImpactConfig, configId 1236200858), which the
 -- hit programs read through their SpecialAbilityGain::value variable. Felling axes and pickaxes carry 3.
+-- The felling axe special (sequence Attack_Player_Melee_SpecialAbility_WoodAxe_Chop_WhirlAttack) is a spin
+-- whose SpawnImpact events each hit with a box collider of half size 3 x 3 x 0.5 m centred on the player, so it
+-- reaches 3 m. A Pickaxe Special Range setting (1.0.3 and 1.0.4) didn't work in game and was dropped in
+-- 1.0.5, so the pickaxe smash keeps the game's own dig radius (see CHANGES.md).
 -- Runs in Shroudforge's startup asset pass, so a changed setting applies on the next game start.
 
 local FOCUS_GAIN_CONFIG_ID = 1236200858
@@ -13,6 +18,15 @@ local WEAPON_DEFAULT_MULTIPLIER = 2
 local HIGHEST_MULTIPLIER = 20
 local HIGHEST_SINT32 = 2147483647
 local EXAMPLES_PER_CHANGE = 3
+
+local AXE_RANGE_DEFAULT_MULTIPLIER = 2
+local AXE_RANGE_HIGHEST_MULTIPLIER = 4
+local SPECIAL_ABILITY_TRIGGER = "SpecialAbility"
+local SEQUENCE_TYPE = "keen::actor::ActorSequenceResource"
+local SPAWN_IMPACT_EVENT = "keen::actor::SpawnImpact"
+local BOX_COLLIDER = "keen::ecs::BoxColliderData"
+local ZERO_GUID = "00000000-0000-0000-0000-000000000000"
+local OTHER_USER_EXAMPLES = 5
 
 -- Felling axes are Tool_T0_Axe_Stone_Grassland to Tool_T7_Axe_Celesthium_Ancientlands (category Tools),
 -- pickaxes Tool_T0_Pickaxe_... to Tool_T7_Pickaxe_... (category BuildTools).
@@ -42,11 +56,23 @@ local function multiplierSetting(key, fallback)
     return math.floor(math.max(1, math.min(HIGHEST_MULTIPLIER, requestedMultiplier)))
 end
 
+-- A range multiplier from 1 to AXE_RANGE_HIGHEST_MULTIPLIER (the F9 menu steps by 0.5).
+local function rangeSetting(key)
+    local requestedMultiplier = tonumber(setting(key, AXE_RANGE_DEFAULT_MULTIPLIER)) or AXE_RANGE_DEFAULT_MULTIPLIER
+    return math.max(1, math.min(AXE_RANGE_HIGHEST_MULTIPLIER, requestedMultiplier))
+end
+
+-- Numbers may come back as userdata (64-bit values), so go through text.
+local function number(value)
+    if type(value) == "number" then return value end
+    return tonumber(tostring(value))
+end
+
 -- A HashKey32 reads as {value = n}; accept a bare number too.
 local function hashValue(hashKey)
     if type(hashKey) == "number" then return hashKey end
     local ok, value = pcall(function() return hashKey.value end)
-    return ok and tonumber(value) or nil
+    return ok and number(value) or nil
 end
 
 local function toolKindOf(debugName)
@@ -111,12 +137,164 @@ local function sortedChanges(changes)
     return list
 end
 
+-- Special ranges -----------------------------------------------------------------------------------------
+
+local function guidText(value)
+    return tostring(value):lower()
+end
+
+local function isSetGuid(guid)
+    return guid:match("^%x+%-%x+%-%x+%-%x+%-%x+$") ~= nil and guid ~= ZERO_GUID
+end
+
+-- Copies an array read from the game data into a plain Lua table, so it can be changed and written back.
+local function arrayCopy(array)
+    local copy = {}
+    for index, entry in ipairs(array or {}) do copy[index] = entry end
+    return copy
+end
+
+local function metres(value)
+    return string.format("%g m", math.floor(value * 100 + 0.5) / 100)
+end
+
+local function multiplierText(multiplier)
+    return string.format("x%g", multiplier)
+end
+
+-- Item names that use each action sequence, from the one item pass.
+local sequenceUsers = {}
+
+local function recordSequenceUsers(data, debugName)
+    for _, entry in ipairs(data.sequences or {}) do
+        local sequenceGuid = guidText(entry.sequence)
+        local users = sequenceUsers[sequenceGuid]
+        if not users then
+            users = {}
+            sequenceUsers[sequenceGuid] = users
+        end
+        users[#users + 1] = debugName
+    end
+end
+
+-- The special ability sequence of each tool kind, as found on the tools themselves.
+local toolSpecialSequences = {}
+
+local function recordToolSpecial(data, kind)
+    for _, entry in ipairs(data.sequences or {}) do
+        if tostring(entry.triggeredBy) == SPECIAL_ABILITY_TRIGGER then
+            local sequenceGuid = guidText(entry.sequence)
+            if isSetGuid(sequenceGuid) then
+                local sequences = toolSpecialSequences[kind.label]
+                if not sequences then
+                    sequences = {}
+                    toolSpecialSequences[kind.label] = sequences
+                end
+                sequences[sequenceGuid] = true
+            end
+        end
+    end
+end
+
+local function sortedKeys(set)
+    local keys = {}
+    for key in pairs(set or {}) do keys[#keys + 1] = key end
+    table.sort(keys)
+    return keys
+end
+
+-- "also used by 2 other items: A, B" for the items using a sequence that aren't of the given tool kind.
+local function otherSequenceUsers(sequenceGuid, kind)
+    local others = {}
+    for _, name in ipairs(sequenceUsers[sequenceGuid] or {}) do
+        if not name:match(kind.pattern) then others[#others + 1] = name end
+    end
+    if #others == 0 then return nil end
+    table.sort(others)
+    local examples = {}
+    for index = 1, math.min(OTHER_USER_EXAMPLES, #others) do examples[index] = others[index] end
+    return string.format("%d other items (%s)", #others, table.concat(examples, ", "))
+end
+
+-- Felling axe: scales the width and height of every box hit the special spawns (the 1 m thickness stays).
+-- Returns the original and new reach (the half width) and how many hits changed.
+local function widenBoxHits(sequenceGuid, multiplier)
+    local resource = game.assets.get_resource(sequenceGuid, SEQUENCE_TYPE)
+    if not resource then error("sequence " .. sequenceGuid .. " not found", 0) end
+    local data = resource.data
+    local subSequences = arrayCopy(data.subSequences)
+    local originalReach, newReach
+    local changedHits = {}
+    for subIndex, subSequence in ipairs(subSequences) do
+        local events = arrayCopy(subSequence.events)
+        local subChanged = false
+        for eventIndex, event in ipairs(events) do
+            local eventValue = tostring(event.type) == SPAWN_IMPACT_EVENT and event.value
+            local colliderData = eventValue and eventValue.colliderData
+            if colliderData then
+                local colliders = arrayCopy(colliderData.dataArray)
+                local eventChanged = false
+                for colliderIndex, collider in ipairs(colliders) do
+                    if tostring(collider.type) == BOX_COLLIDER then
+                        local colliderValue = collider.value
+                        local shape = colliderValue.shape
+                        local halfSize = shape.halfSize
+                        local originalX, originalY = number(halfSize.x), number(halfSize.y)
+                        originalReach = originalReach or originalX
+                        halfSize.x = originalX * multiplier
+                        halfSize.y = originalY * multiplier
+                        newReach = newReach or halfSize.x
+                        shape.halfSize = halfSize
+                        colliderValue.shape = shape
+                        collider.value = colliderValue
+                        colliders[colliderIndex] = collider
+                        changedHits[#changedHits + 1] = {
+                            subIndex = subIndex, eventIndex = eventIndex, colliderIndex = colliderIndex,
+                            x = originalX * multiplier, y = originalY * multiplier,
+                        }
+                        eventChanged = true
+                    end
+                end
+                if eventChanged then
+                    colliderData.dataArray = colliders
+                    eventValue.colliderData = colliderData
+                    event.value = eventValue
+                    events[eventIndex] = event
+                    subChanged = true
+                end
+            end
+        end
+        if subChanged then
+            subSequence.events = events
+            subSequences[subIndex] = subSequence
+        end
+    end
+    if #changedHits == 0 then error("no box hits found", 0) end
+    data.subSequences = subSequences
+    resource.data = data
+
+    -- Read back through a fresh lookup.
+    local written = game.assets.get_resource(sequenceGuid, SEQUENCE_TYPE).data
+    for _, hit in ipairs(changedHits) do
+        local halfSize = written.subSequences[hit.subIndex].events[hit.eventIndex].value.colliderData
+            .dataArray[hit.colliderIndex].value.shape.halfSize
+        if math.abs(number(halfSize.x) - hit.x) > 0.001 or math.abs(number(halfSize.y) - hit.y) > 0.001 then
+            error(string.format("a box hit reads %s x %s after writing %s x %s", tostring(halfSize.x),
+                tostring(halfSize.y), tostring(hit.x), tostring(hit.y)), 0)
+        end
+    end
+    return originalReach, newReach, #changedHits
+end
+
+-- Main ---------------------------------------------------------------------------------------------------
+
 if not loader.features.patch then
     error("Focus Gain needs the asset patch capability (loader.features.patch)")
 end
 
 local toolMultiplier = multiplierSetting("focusMultiplier", TOOL_DEFAULT_MULTIPLIER)
 local weaponMultiplier = multiplierSetting("weaponFocusMultiplier", WEAPON_DEFAULT_MULTIPLIER)
+local axeRangeMultiplier = rangeSetting("fellingAxeSpecialRange")
 
 local toolCounts, toolChanges, withoutFocusGain, failures = {}, {}, {}, {}
 local weaponCount, weaponChanges, weaponNamePrefixes = 0, {}, {}
@@ -127,6 +305,13 @@ for _, resource in ipairs(game.assets.get_resources_by_type("keen::ItemInfo") or
         local data = resource.data
         local debugName = tostring(data.debugName or "")
         local kind = toolKindOf(debugName)
+
+        -- Which items use which action, for the felling axe special range below.
+        local sequencesOk, sequencesErr = pcall(function()
+            recordSequenceUsers(data, debugName)
+            if kind then recordToolSpecial(data, kind) end
+        end)
+        if not sequencesOk and kind then failures[#failures + 1] = tostring(sequencesErr) end
 
         local index = findFocusGainIndex(data)
         if not index then
@@ -189,6 +374,36 @@ if #withoutFocusGain > 0 then
     log(string.format("%d tools have no focus per hit value, left as they are: %s", #withoutFocusGain,
         table.concat(withoutFocusGain, ", ")))
 end
+
+-- Felling axe special range: "special range: felling axes x2 (reach 3 m -> 6 m, 7 hits)"
+local rangeTexts, rangeWarnings = {}, {}
+local axeKind = TOOL_KINDS[1]
+
+local axeSequences = sortedKeys(toolSpecialSequences[axeKind.label])
+if #axeSequences == 0 then
+    rangeTexts[#rangeTexts + 1] = "felling axes: no special ability found"
+end
+for _, sequenceGuid in ipairs(axeSequences) do
+    if axeRangeMultiplier == 1 then
+        rangeTexts[#rangeTexts + 1] = "felling axes x1 (game's own reach)"
+    else
+        local ok, originalReach, newReach, hitCount = pcall(widenBoxHits, sequenceGuid, axeRangeMultiplier)
+        if ok then
+            rangeTexts[#rangeTexts + 1] = string.format("felling axes %s (reach %s -> %s, %d hits)",
+                multiplierText(axeRangeMultiplier), metres(originalReach), metres(newReach), hitCount)
+        else
+            rangeTexts[#rangeTexts + 1] = "felling axes: left as they are, " .. tostring(originalReach)
+        end
+    end
+    local others = otherSequenceUsers(sequenceGuid, axeKind)
+    if others then
+        rangeWarnings[#rangeWarnings + 1] = "the felling axe special is also used by " .. others
+    end
+end
+
+log("special range: " .. table.concat(rangeTexts, ", "))
+for _, warning in ipairs(rangeWarnings) do log(warning .. ", so their range changed too") end
+
 if #failures > 0 then
     log(string.format("%d items could not be read or changed, first error: %s", #failures, failures[1]))
 end

@@ -1,0 +1,63 @@
+---
+bbcodeFormat: nexus
+---
+<div style="text-align: center">
+
+# <span style="color: #e6a050">Focus Gain</span>
+
+</div>
+<div style="text-align: center">
+
+*<span style="color: #e6a050">For those who finish every RPG with 99 unused potions.</span>*
+
+</div>
+
+<div style="text-align: center">
+
+*The source code for all my Enshrouded mods is available on [GitHub](https://github.com/Fuzen777/Enshrouded-Mods) (MIT)*
+
+</div>
+
+---
+
+Focus gain is so low in vanilla that it led me into that "might be useful later" mentality. You know, the same one that makes you keep your potions in an RPG because you never know when you might *really* need them.
+
+So Focus Gain fills the bar faster : three times as fast with felling axes and pickaxes, twice as fast with weapons. Specials become something you actually use while you chop, mine and fight. The felling axe’s spin also reaches twice as far.
+
+---
+
+## Features
+
+- **Felling axes and pickaxes** - 9 focus per hit instead of 3.
+- **Weapons** - 6 to 10 focus per hit instead of 3 to 5, depending on the weapon. Unarmed hits count too.
+- **Felling axe special** - the spin reaches 6 m around you instead of 3 m.
+
+All three are multipliers you can change in Shroudforge’s menu (**F9**) : up to ×20 for focus, up to ×4 for the spin’s range. ×1 is vanilla, and a change applies the next time you start the game.
+
+---
+
+## Technical
+
+### Requirements
+
+- [Shroudforge (Enshrouded Mod Loader)](https://www.nexusmods.com/enshrouded/mods/147). Made and tested with Shroudforge 1.7.9.
+
+### Installation
+
+- **Vortex** - click **Mod Manager Download**, then deploy.
+- **Manual** - extract the archive into the **mods** folder of your Enshrouded folder. You should end up with **Enshrouded\\mods\\tool-focus\\mod.json**.
+
+Then start the game through Shroudforge as usual.
+
+### Compatibility
+
+- Your saves aren’t touched : remove the mod whenever you want and focus gain goes back to vanilla.
+- Other mods that change the focus given per hit, or the felling axe special, may conflict with it.
+
+*<span style="color: #7a8291">I only tested single-player ; report if anything is off in multiplayer.</span>*
+
+---
+
+## Credits
+
+- bonsaibauer, for Shroudforge.
