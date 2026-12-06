@@ -46,7 +46,7 @@ Simply press **F3** and explore the three tabs. Spells and Gems change live, ski
 
 Each spell has multipliers for whatever applies to it : Mana Cost, Cast Time, Damage, Duration, Radius and, for anything you summon, Health. They go down as well as up (×0.1 to ×10 for most, ×50 for Damage).
 
-The **General** card sets all spells at once. It can multiply with what you set per spell, or act as a floor ("every spell at least ×2 damage") and leave the stronger ones alone. Setting a given spell below ×1 ignores that floor, so you can have every spell at ×2 damage for instance, but this or that one at ×.
+The **General** card sets all spells at once. It can multiply with what you set per spell, or act as a floor ("every spell at least ×2 damage") and leave the stronger ones alone. Setting a given spell below ×1 ignores that floor, so you can have every spell at ×2 damage for instance, but this or that one at ×0.5.
 
 Some spells get a few extras :
 
@@ -59,6 +59,7 @@ Some spells get a few extras :
   - Two experimental ones : **Enemies Ignore Totems** (they stop working as decoys) and **Keep Older Wisps** (a new cast no longer removes the previous wisps).
 - **Chain Lightning** - how far the chain jumps, and its lock-on range.
 - **Ball Lightning** - Speed and Hit Rate. It can go through walls too.
+- **Fire Pillar**, **Blizzard** and **Shroud Beam** - Tick Rate, how often they hit. Each hit keeps its full damage, so lower their Damage if you don’t want them to melt everything.
 - **Items** - Skull Vessel, Fire Wisp Scroll, Meteor Shower Scroll and Crawler Bomb are in as well, since they are spells in disguise. Vessels and wisp scrolls can give up to 5 per use.
 
 ### Gems

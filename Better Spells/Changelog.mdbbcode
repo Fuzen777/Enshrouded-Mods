@@ -1,6 +1,14 @@
 ---
 lintDisable: [ MD041 ]
 ---
+## 1.4.0
+
+```
+Tick Rate - new setting on the Fire Pillar, Blizzard and Shroud Beam cards. Their zone or beam hits more or less often, and each hit keeps its full damage, so lower the spell's Damage if you want the same damage per second.
+General modifiers - a General modifier left at x1 is now ignored in both modes, so each spell's own value applies as you set it. Before, At Least at x1 lifted every spell set below x1 back to x1.
+At Least - a spell you set below vanilla (below x1, or above x1 for Cast Time and Mana Cost) now keeps its own value instead of being lifted to the General one.
+```
+
 ## 1.3.1
 
 ```

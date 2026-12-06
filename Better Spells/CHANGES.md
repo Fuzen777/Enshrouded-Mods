@@ -6,6 +6,10 @@ Its companion **Better Spells Live** (`src\better-spells-live`, id `better-spell
 
 Since 3.0.0 Better Spells is one **Kiln mod** (`src\better-spells-kiln`, id `better-spells`, C#) with every setting of the two Shroudforge mods above, all applied while playing. The Shroudforge mods (2.0.9 and Live 1.0.5) are retired. Their entries stay here as the record; their sources, tests, probes and build script were removed from the folder on 21 Nov 2026 on the user's request and are in the repository's history under the tags `better-spells/v2.0.9` and `better-spells-live/v1.0.5`, so paths below such as `src\better-spells`, `tests\test_live.py` or `Scripts\Build.ps1` name files of that history. `Scripts\Build-Kiln.ps1` runs the tests (`tests\SpellRulesTests`) and builds the mod into `dist\kiln\better-spells`; with `-Install` it copies it to `<game>\kiln\mods\better-spells` (game closed). The settings are in Kiln's profile (`%LOCALAPPDATA%\Kiln\profiles\my-mods\config\better-spells.json`), so an install never touches them. Tags are `better-spells/vX.Y.Z` as before. The Kiln Proof entry below is the small mod that tested the move.
 
+## 1.4.0
+
+- **Nexus upload of 1.3.4** (asked 6 Dec 2026; the user tested 1.3.2 to 1.3.4 in game): no code change, only kiln.mod.json's version changes. `Changelog.mdbbcode` covers 1.3.2 to 1.3.4. The Nexus page lists Tick Rate for Fire Pillar, Blizzard and Shroud Beam, and its At Least example now reads ×0.5 (a stray control character had replaced the number).
+
 ## 1.3.4 (not uploaded)
 
 - **At Least keeps spells set below vanilla** (the user's ask, 6 Dec 2026): under At Least, a spell whose own value is worse than the game's (below x1, or above x1 for Cast Time and Mana Cost, where lower is better) keeps it, so At Least x2 Damage with Blizzard at x0.5 gives Blizzard x0.5 and every spell left at x1 x2. Same for Gem General Damage. The grey line beside the General cards' header now reads "Modifiers with their vanilla values are ignored. At Least never raises a spell set below vanilla." Not seen in game yet.
