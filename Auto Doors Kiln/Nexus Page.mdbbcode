@@ -1,5 +1,6 @@
 ---
 bbcodeFormat: nexus
+nexusQuoteHeadings: [h2, h3]
 ---
 <div style="text-align: center">
 
@@ -8,7 +9,9 @@ bbcodeFormat: nexus
 </div>
 <div style="text-align: center">
 
-*<span style="color: #e6a050">Approach : door opens. Leave : door closes. Simple as that.</span>*
+*<span style="color: #e6a050">Approach : door opens.</span>*
+*<span style="color: #e6a050">Leave : door closes.</span>*
+*<span style="color: #e6a050">Simple as that.</span>*
 
 </div>
 
@@ -90,9 +93,9 @@ If you still have the original AutoDoors, turn it off : both would fight over 
 
 ### Compatibility
 
-Made for a world you host, single player included. The mode key only works for the host.
+Made for a world you host, single-player included. The mode key only works for the host.
 
-*<span style="color: #7a8291">I only tested single player. Hosted co-op and dedicated servers are untested, though nobody has reported them broken either ; report if anything is off.</span>*
+*<span style="color: #7a8291">I only tested single-player. Hosted co-op and dedicated servers are untested, though nobody has reported them broken either ; report if anything is off.</span>*
 
 ---
 
