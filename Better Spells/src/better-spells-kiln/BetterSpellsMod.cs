@@ -371,6 +371,9 @@ public sealed class BetterSpellsMod : Mod
         }
     }
 
+    // The grey line beside the General cards' header (the user's wording).
+    private const string GeneralDefaultsNote = "Modifiers with their vanilla values are ignored in At Least and Multiply modes.";
+
     // A setting as it is applied: inside its range and on its step.
     private double Value(string key)
     {
@@ -381,9 +384,15 @@ public sealed class BetterSpellsMod : Mod
         {
             return own;
         }
-        // A per-spell multiplier, with the General card's of its kind.
+        // A per-spell multiplier, with the General card's of its kind. A General modifier at its default (x1, the game's) is ignored in
+        // both modes: under At Least it would otherwise lift every spell set below x1 back to x1.
         SettingInfo general = SpellCatalog.Setting(generalKey);
-        return SpellRules.Combine(own, SpellRules.Snap(general, StoredValue(general)), Toggle(SpellCatalog.AtLeastKeyFor(setting)), SpellCatalog.LowerIsBetter(setting.Group));
+        double generalValue = SpellRules.Snap(general, StoredValue(general));
+        if (SpellRules.Same(generalValue, general.Default))
+        {
+            return own;
+        }
+        return SpellRules.Combine(own, generalValue, Toggle(SpellCatalog.AtLeastKeyFor(setting)), SpellCatalog.LowerIsBetter(setting.Group));
     }
 
     private bool Toggle(string key)
@@ -590,6 +599,11 @@ public sealed class BetterSpellsMod : Mod
         }
         ui.SameLine(0f, _controlGap);
         DrawRowText(ui, shown.Spell, ui.MeasureText(shown.Spell).Width, _rowHeight, false, null);
+        if (shown.Spell == SpellCatalog.GeneralSpell || shown.Spell == SpellCatalog.GemGeneralSpell)
+        {
+            ui.SameLine(0f, 2f * _controlGap);
+            DrawRowText(ui, GeneralDefaultsNote, ui.MeasureText(GeneralDefaultsNote).Width, _rowHeight, false, ui.Palette.TextMuted);
+        }
         foreach (CardLine line in shown.Lines)
         {
             SettingInfo setting = SpellCatalog.Setting(line.Key);

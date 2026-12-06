@@ -6,11 +6,15 @@ Its companion **Better Spells Live** (`src\better-spells-live`, id `better-spell
 
 Since 3.0.0 Better Spells is one **Kiln mod** (`src\better-spells-kiln`, id `better-spells`, C#) with every setting of the two Shroudforge mods above, all applied while playing. The Shroudforge mods (2.0.9 and Live 1.0.5) are retired. Their entries stay here as the record; their sources, tests, probes and build script were removed from the folder on 21 Nov 2026 on the user's request and are in the repository's history under the tags `better-spells/v2.0.9` and `better-spells-live/v1.0.5`, so paths below such as `src\better-spells`, `tests\test_live.py` or `Scripts\Build.ps1` name files of that history. `Scripts\Build-Kiln.ps1` runs the tests (`tests\SpellRulesTests`) and builds the mod into `dist\kiln\better-spells`; with `-Install` it copies it to `<game>\kiln\mods\better-spells` (game closed). The settings are in Kiln's profile (`%LOCALAPPDATA%\Kiln\profiles\my-mods\config\better-spells.json`), so an install never touches them. Tags are `better-spells/vX.Y.Z` as before. The Kiln Proof entry below is the small mod that tested the move.
 
+## 1.3.3 (not uploaded)
+
+- **General modifiers at x1 are ignored** (the user's report and choice, 6 Dec 2026): with Mode on At Least and General Damage at its default x1, Blizzard Damage x0.1 to x1 all gave x1 (41 damage), because At Least made the x1 a floor for every spell. A General modifier (All Spells card, and Gem General Damage on the Gems tab) left at its default is now ignored in both modes, so each spell's own value applies as it is. A grey line beside the General cards' header says so: "Modifiers with their vanilla values are ignored in At Least and Multiply modes." Not seen in game yet.
+
 ## 1.3.2 (not uploaded)
 
 - **Tick Rate** (the user's ask, 5 Dec 2026): a Tick Rate line (x0.1 to x5, Casting group) on the Fire Pillar, Blizzard and Shroud Beam cards. Their zone or beam hits every enemy it touches once per wait, config `0xe21b4b72` of its script (Fire Pillar and Blizzard: program 62b4d50e, `clearConsecutiveHits` every 0.5 s, templates `Zone_Spell_Fire_Pillar_N` / `Zone_Spell_Blizzard_N`; Shroud Beam: program b1ff7af3, 0.25 s, template `Attack_Player_ShroudBeam_Follow`, which the mod now also looks at). The setting divides that wait, the same way as Ball Lightning's Hit Rate. Each hit keeps its full damage, so x2 deals twice the damage per second (and in all); players lower the spell's Damage to keep it the same. Shroud Beam's mana drain is timed by its cast, so it does not change. 340 settings.
 - Left out, from the dump: Acid Cone (its zone renews two debuffs every 0.1 s; the damage ticks belong to the debuffs, which other sources may share), Lightning Channel and Bone Channel (their hits are SpawnImpact events of the cast's loop, timed together with the mana cost), Root (no damage ticks), Ice Totem's aura (its 0.48 s wait is the program's default, not in the template).
-- Not tested in game yet.
+- Seen in game by the user (6 Dec 2026): Blizzard's Tick Rate works.
 
 ## 1.3.1
 
