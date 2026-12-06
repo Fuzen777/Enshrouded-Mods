@@ -9,8 +9,8 @@ bbcodeFormat: nexus
 
 <div style="text-align: center">
 
-*<span style="color: #e6a050">Tune every spell to your liking: longer, stronger, wider, cheaper, faster, more summons.</span>*  
-*<span style="color: #e6a050">Or nerf them. All while you play.</span>*
+*<span style="color: #e6a050">Installed way too many mods and now the balance is a mess ?</span>*
+*<span style="color: #e6a050">Maybe Better Spells can help. Or break it even more.</span>*
 
 </div>
 
@@ -22,141 +22,91 @@ bbcodeFormat: nexus
 
 ---
 
-Better Spells is a **Kiln** mod that gives every spell in Enshrouded its own settings : mana cost, cast time, damage, duration, radius, summon health, summons per cast and more. Your weapon gems and skill tree get their own settings too.
+Better Spells gives you full control over your spells, gems and even skills. The goal is to offer an easy way to tweak the numbers on all of them so they can match your game’s balance.
 
-Press **F3** in game, click a spell, and change it. Every change applies right away to what you cast next, with no restart.
+One easy case is Radiant Aura : when you first get it, it feels super strong but since it scales off Intelligence, it eventually falls off to the point of irrelevance. With BS, you can change that curve so it remains useful (or OP) even at level 50.
 
-Every setting starts at the game's own value, so nothing changes until you decide it should. Multipliers go both ways : buff the spells you love, or make the game harder.
+Simply press **F3** and explore the three tabs. Spells and Gems change live, skills usually require a quick trip to the main menu. Everything starts at its vanilla value, so you can start from a blank slate and only change what *you* want to change.
 
 ---
 
 ## Features
 
-### Setting Windows
+### Settings Windows
 
-- Opens with **F3** (or the button on the mod's page in Kiln's menu), where you left it, at the same size.
-- Three tabs: **Spells**, **Gems** and **Skills**.
-- With **Grimoire** (1.2.0 or newer) installed, **F3** opens the settings window and the grimoire side by side, and they move together (Kiln **0.2.0-dev.31.16 or newer**). Hold **Shift** while dragging to move one alone, and drop it back beside the other to join them again.
-- Spells are laid out as **icon rows by element** : Fire, Ice, Lightning, Shroud, Summons, Others, and Items. Click a spell's icon to open its card.
-- Each setting is a simple **− value +** control. The mouse wheel works over any value; hold **Shift** for 10 steps, **Ctrl** for 100.
-- A **dot** marks every spell you have changed, so you can see your edits at a glance, and a right-click puts any value back to its default.
-- Next to a multiplier, the window shows what it gives (for example "= 6 s").
-- Every setting has its explanation on hover.
+- Accessed with **F3** by default ; size and location are remembered. If [Grimoire](https://www.nexusmods.com/enshrouded/mods/415) is installed, it will open next to it. Both are bound to F3 by default so they’ll always open together.
+- **Tabs**
+  - **Spells** are categorized by Element and Type (Fire, Ice, Lightning, Shroud, Summons…)
+  - **Gems** are categorized by Tier
+  - **Skills** are laid out in a list, since there are a *lot* of them. You’ll most likely want to use the dedicated search bar : it searches both the names and the effects so "Critical" will find anything revolving around critical, not just a skill that happens to have that in its name.
+    - This one is still pretty experimental, please report if anything you want to use misbehaves.
+- Use the ± controls or the mouse wheel to tweak the numbers. Combine them with Shift for 10 steps or Ctrl for 100 steps.
+- Every modified entry is marked by a dot so they’re easy to identify.
 
-### Settings for Every Spell
+### Spells
 
-- **Mana Cost** (x0.1 to x10), on every spell.
-- **Cast Time** (x0.1 to x10): how long you hold your staff before the spell goes off. The cast itself keeps its full length, so the spell always goes out.
-- **Damage** (x0.1 to x50): multiplies the spell's own share of the damage.
-- **Duration** (x0.1 to x10), for every spell that lasts: Fire Pillar, Blizzard, Ball Lightning, Acid Cone, Root, Magic Shield, Totems, Skeletons and Lightning Wisps. The tooltip follows.
-- **Radius** (x0.1 to x5) for Fireball, Fire Pillar, Light Burst, Ice Bolt, Blizzard, Ball Lightning, Shroud Meteor and Root. Areas, visuals and tooltips follow.
-- **Health** (x0.1 to x10) for Totems, Skeletons, Magic Shield and summoning items.
+Each spell has multipliers for whatever applies to it : Mana Cost, Cast Time, Damage, Duration, Radius and, for anything you summon, Health. They go down as well as up (x0.1 to x10 for most, x50 for Damage).
 
-### Global Settings
+The **General** card sets all spells at once. It can multiply with what you set per spell, or act as a floor ("every spell at least x2 damage") and leave the stronger ones alone.
 
-- Mana Cost, Cast Time, Damage, Duration, Radius and Health for **every spell together**.
-- Two modes: **Multiply** (General x2 and Fireball x3 give x6) or **At Least** (General x2 lifts every spell below x2 and leaves Fireball at x3; for Mana Cost and Cast Time, lower wins).
+Some spells get a few extras :
 
-### Summons
+- **Summons**
+  - **Per Cast** - Totems, Skeletons and Lightning Wisps can come out up to 5 at a time for the mana of one. Raise their Mana Cost too if you’d rather keep it fair.
+  - **Max Totems** and **Max Skeletons** - up to 10 out at once, before skills add theirs. These two only apply once you reload your world.
+  - **Invulnerable Totems**, and **Shots Through Walls** for totems and wisps.
+  - **Perception** - how far a summon notices enemies.
+  - **Shot Lifetime** (bugfix) - in vanilla, a wisp’s shots fade after 2 s, which isn’t enough to cover its aggro range. They get 5 s by default, and you can change it.
+  - Two experimental ones : **Enemies Ignore Totems** (they stop working as decoys) and **Keep Older Wisps** (a new cast no longer removes the previous wisps).
+- **Chain Lightning** - how far the chain jumps, and its lock-on range.
+- **Ball Lightning** - Speed and Hit Rate. It can go through walls too.
+- **Items** - Skull Vessel, Fire Wisp Scroll, Meteor Shower Scroll and Crawler Bomb are in as well, since the game treats them as spells. Vessels and wisp scrolls can give up to 5 per use.
 
-- **Per Cast** (1 to 5): Totems, Skeletons and Lightning Wisps place several at once for one cast's mana.
-- **Max Totems / Max Skeletons** (1 to 10): how many can be out at once, before skills add to it.
-- **Totem Spread**: how far apart the totems of one cast land.
-- **Invulnerable Totems**: totems take no damage, like Lightning Wisps.
-- **Enemies Ignore Totems** (experimental): enemies stop targeting totems, so they no longer act as decoys.
-- **Keep Older Wisps** (experimental): a new Lightning Wisp cast no longer removes your earlier wisps, so they add up while they last.
-- **Perception** for Totems, Skeleton, Lightning Wisp, Skull Vessel and Fire Wisp Scroll: how far the summon notices enemies and goes for them. Wisps' and totems' shots fly longer to match.
-- **Shot Lifetime** for Lightning Wisp and Fire Wisp Scroll (5 s by default, the game's is 2 s), so their shots reach enemies at the edge of their range.
-- **Shots Through Walls** for Totems, Lightning Wisp and Fire Wisp Scroll: their shots fly through terrain, walls and water and still hit enemies. Ball Lightning has the same toggle.
+### Gems
 
-### Lightning
+All 28 obtainable gems are there. You can change the damage of the ones that deal some, and pretty much every other number a gem has : durations, cooldowns, chances, regeneration, armor…
 
-- **Chain Lightning**: Radius (how far the chain jumps, up to x10) and Lock-On Range (up to x2, the most the game allows).
-- **Ball Lightning**: Speed and Hit Rate, besides Duration, Damage and Radius.
+The summoning gems (Skull, Wretch and Reaper) also let you set the summon’s level, or have it follow yours (experimental).
 
-### Items that act like spells
-
-- **Skull Vessel**: Mana Cost, Cast Time, Duration, Damage, Health, and **Per Use** (throw up to 5 vessels for one).
-- **Fire Wisp Scroll**: Mana Cost, Duration, Damage, Health, and Per Use (up to 5 wisps).
-- **Meteor Shower Scroll**: Mana Cost and Damage.
-- **Crawler Bomb**: Mana Cost, Cast Time, Duration, Damage and Health.
-- The General card covers these too.
-
-### Weapon Gems
-
-- The **Gems** tab lists all 28 obtainable gems by tier, each with its own card.
-- **Damage** for every gem that deals damage, with its own General card (Multiply or At Least) that leaves your spells alone. The damage grows with the setting at every gem level.
-- **Every other number** of a gem: durations, cooldowns, tick intervals, chances, regeneration, armor, orb healing and more. Durations that grow with the gem's level have a **Base** and a **Per Level** multiplier.
-- **Summon levels** for the Skull, Wretch and Reaper gems, and **Sync With Player** (experimental): the summon takes your level plus those levels.
-- A gem takes its new values when its weapon is next **equipped or switched to** on the hotbar.
+A gem picks up its new values the next time you equip its weapon or switch to it.
 
 ### Skills
 
-- The **Skills** tab changes your skill tree's effects: damage bonuses, attributes, auras, critical chance, resistances, armor, mana and stamina gains, healing and more (99 stats).
-- A list of every skill by class, searchable by name, setting or description, with the game's own icons for active skills. Each skill's card shows its in-game description with its numbers at max level after your settings, in **bold green**.
-- **Groups** set many skills at once: Stats, Damage Bonuses, Terrain Damage, Critical Chance, Resistances, Armor, Mana and Stamina Gains, and Healing. **At Least** lifts each skill to the group's value, **Override** sets them all to it.
-- A skill change applies after you **return to the main menu and load your world again**.
+This tab covers what your skill tree gives you : damage bonuses, attributes, auras, critical chance, resistances, armor, mana and stamina gains, healing…
 
-### Live, safe and reversible
-
-- Every change applies **while you play**, to what you cast afterwards. No restart, no world reload (except Max Totems, Max Skeletons and the Skills tab, which apply when you next load a world).
-- Set a value back to x1 and that spell is vanilla again.
-- Spells are found by name, not by a fixed list, so all tiers of a spell follow the same setting.
-
----
-
-## How to Use
-
-1. Load a world and press **F3**.
-2. Click a spell's icon in its element row (or the **General** row to change all spells at once).
-3. Use **−** and **+**, or scroll the mouse wheel over a value. Hold **Shift** for 10 steps or **Ctrl** for 100.
-4. Cast the spell. The new values apply from that cast on. A totem or skeleton already out keeps its old values until you cast again.
-5. Press **F3** again or **Esc** to close the window. Your settings are saved automatically.
-
-### Tips
-
-- Raising Per Cast? Raise that spell's Mana Cost too if you want to keep it fair (5 wisps for x5 cost).
-- On the General card, **At Least** is the easy way to set a floor ("every spell at least x2 damage") without stacking on top of your per-spell values.
-- Values below x1 make a spell weaker: handy for a challenge run.
-
-**Changing the key**: it is **Open Settings Window** in the Keys tab of Kiln's menu.
-
-The settings themselves are kept in Kiln's profile, so updating the mod never resets them. You'll find them in this file:
-
-```
-%LOCALAPPDATA%\Kiln\profiles\<your profile>\config\better-spells.json
-```
+Each skill’s card shows its in-game description with your numbers in it. If going through them one by one sounds like a chore, **Groups** set a whole family at once (all Damage Bonuses, all Resistances…).
 
 ---
 
 ## Requirements
 
-- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.31.16 or newer** (the version this release was tested with).
+- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.31.16 or newer**.
 
 ## Installation
 
 1. Close the game.
 2. Drop the archive on Kiln.
-3. Start the game and load a world.
-4. Press F3.
+3. Start the game, load a world and press **F3**.
+
+The key can be changed in the Keys tab of Kiln’s menu (**Open Settings Window**). Your settings live in Kiln’s profile and survive mod updates.
 
 ## Compatibility
 
-- Made and tested in single player and worlds you host. Not tested on dedicated servers.
-- Other mods that change the same spell values will stack with or overwrite these.
-- Gem damage is decided by the host. Other players see the new numbers in tooltips only if they run Kiln.
+- Made and tested in single player and in worlds you host. Not tested on dedicated servers.
+- Other mods that change the same spell values will stack with these or overwrite them.
+- Gem damage is decided by the host. Other players only see the new numbers in tooltips if they run Kiln too.
 
-## Known limitations
+## Known Limitations
 
-- Shroud Meteor's ground cursor keeps its size when you raise its Radius (the impact area does grow). Growing it increased the terrain destruction area, which led to temporary freezes. Fun, but not something you’d actually want to deal with.
-- Damage multiplies the spell's share only, not your staff's.
-- Chain Lightning's Lock-On Range is capped by the game at about x1.75, so the setting stops at x2.
-- Skeleton Health scales the skeletons' level-based health, which may not be exactly proportional.
-- Ice Totem's chill on enemies keeps its normal length when you raise Totem Duration.
+- Damage multiplies the spell’s own share of the damage, not your staff’s.
+- Shroud Meteor’s ground cursor keeps its size when you raise its Radius (the impact area does grow). Growing it increased the terrain destruction area, which led to temporary freezes. Fun, but not something you’d actually want to deal with.
+- Chain Lightning’s Lock-On Range stops at x2 : the game caps it around x1.75 anyway.
+- Skeleton Health may not follow the multiplier exactly.
+- Ice Totem’s chill keeps its normal length when you raise Totem Duration.
 - Heal spells aren’t covered yet… Might do them later.
 
 ---
 
 ## Credits
 
-- The Kiln team, for the loader and its documentation of the game's spell data.
+- The Kiln team, for the loader and its documentation of the game’s spell data.

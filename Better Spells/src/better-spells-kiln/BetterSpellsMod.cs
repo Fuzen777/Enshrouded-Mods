@@ -372,7 +372,7 @@ public sealed class BetterSpellsMod : Mod
     }
 
     // The grey line beside the General cards' header (the user's wording).
-    private const string GeneralDefaultsNote = "Modifiers with their vanilla values are ignored in At Least and Multiply modes.";
+    private const string GeneralDefaultsNote = "Modifiers with their vanilla values are ignored. At Least never raises a spell set below vanilla.";
 
     // A setting as it is applied: inside its range and on its step.
     private double Value(string key)
@@ -392,7 +392,15 @@ public sealed class BetterSpellsMod : Mod
         {
             return own;
         }
-        return SpellRules.Combine(own, generalValue, Toggle(SpellCatalog.AtLeastKeyFor(setting)), SpellCatalog.LowerIsBetter(setting.Group));
+        bool atLeast = Toggle(SpellCatalog.AtLeastKeyFor(setting));
+        bool lowerIsBetter = SpellCatalog.LowerIsBetter(setting.Group);
+        // Under At Least, a spell the player set worse than the game's (below x1, or above x1 where lower is better) keeps its own value:
+        // the floor only lifts spells left at x1 or set better.
+        if (atLeast && !SpellRules.Same(own, setting.Default) && (lowerIsBetter ? own > setting.Default : own < setting.Default))
+        {
+            return own;
+        }
+        return SpellRules.Combine(own, generalValue, atLeast, lowerIsBetter);
     }
 
     private bool Toggle(string key)

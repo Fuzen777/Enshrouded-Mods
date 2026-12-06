@@ -637,7 +637,7 @@ public sealed class SpellSettings
     public double GeneralHealthMultiplier { get; set; } = 1;
 
     [ConfigKey("generalAtLeast")]
-    [Comment("General Mode. Off (Multiply): the General multipliers multiply each spell's own. On (At Least): each is a floor, so a spell keeps its own value only where it is better. A General multiplier left at x1 is ignored in both modes.")]
+    [Comment("General Mode. Off (Multiply): the General multipliers multiply each spell's own. On (At Least): each is a floor, so a spell keeps its own value only where it is better. A General multiplier left at x1 is ignored in both modes. Under At Least, a spell set worse than x1 keeps its own value.")]
     public bool GeneralAtLeast { get; set; } = false;
 
     // Gems: each damage gem's damage, with the Gems tab's General Damage (Multiply or At Least).
@@ -727,7 +727,7 @@ public sealed class SpellSettings
     public double GemGeneralDamageMultiplier { get; set; } = 1;
 
     [ConfigKey("gemGeneralAtLeast")]
-    [Comment("Gem General Mode. Off (Multiply): Gem General Damage multiplies each gem's own. On (At Least): it is a floor, so a gem keeps its own value only where it is higher. Gem General Damage left at x1 is ignored in both modes.")]
+    [Comment("Gem General Mode. Off (Multiply): Gem General Damage multiplies each gem's own. On (At Least): it is a floor, so a gem keeps its own value only where it is higher. Gem General Damage left at x1 is ignored in both modes. Under At Least, a gem set below x1 keeps its own value.")]
     public bool GemGeneralAtLeast { get; set; } = false;
 
     // Gem stats (1.1.6): the gems' other numbers, card by card (SpellCatalog.GemStats).
