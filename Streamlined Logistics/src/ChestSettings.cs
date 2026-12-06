@@ -66,6 +66,15 @@ public sealed class ChestSettings
     [Range(ChestRules.MinAutoDepositFreeSlots, ChestRules.MaxAutoDepositFreeSlots)]
     public int AutoDepositFreeSlots { get; set; } = ChestRules.DefaultAutoDepositFreeSlots;
 
+    [ConfigKey("alwaysTidy")]
+    [Comment("Always Tidy. On: every loot (the same as Auto Quick Deposit's) is followed by a quick deposit once looting has paused for the Tidy Delay, however many backpack slots are free. Each new loot restarts the wait. It waits while an inventory or the mod's screen is open, and names once what no linked chest took. Needs Quick Deposit; Auto Quick Deposit need not be on.")]
+    public bool AlwaysTidy { get; set; }
+
+    [ConfigKey("tidyDelaySeconds")]
+    [Comment("Tidy Delay (s). How long after the last loot Always Tidy's quick deposit runs.")]
+    [Range(ChestRules.MinTidyDelaySeconds, ChestRules.MaxTidyDelaySeconds)]
+    public int TidyDelaySeconds { get; set; } = ChestRules.DefaultTidyDelaySeconds;
+
     [ConfigKey("autoNameChests")]
     [Comment("Auto-Name Chests. 0 Off. 1 Children: when Quick Deposit or Re-Sort finds no chest named for an item with room, the closest chest that still has its default name (and a free slot) is named for the item's sub-category (\"Weapons\"). 2 Parent: named for its group (\"Gear\").")]
     [Range(0, 2)]

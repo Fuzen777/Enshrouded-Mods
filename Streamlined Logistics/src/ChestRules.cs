@@ -274,6 +274,10 @@ public static class ChestRules
     public const int MinAutoDepositFreeSlots = 1;
     public const int MaxAutoDepositFreeSlots = 20;
     public const int DefaultAutoDepositFreeSlots = 5;
+    // Always Tidy (since 1.2.7): how long after the last loot its quick deposit waits, in seconds.
+    public const int MinTidyDelaySeconds = 1;
+    public const int MaxTidyDelaySeconds = 10;
+    public const int DefaultTidyDelaySeconds = 2;
     /// <summary>A chest farther away than this is not marked in the world.</summary>
     public const double MaxHighlightMeters = 200;
     /// <summary>The stored items' share of the F2 window's width beside the backpack: its default and its bounds (since 0.10.40).</summary>
@@ -969,6 +973,14 @@ public static class ChestRules
         return freeSlots < Math.Clamp(threshold, MinAutoDepositFreeSlots, MaxAutoDepositFreeSlots);
     }
 
+    // True when a looted item can give an automatic deposit something new to move (since 1.2.7, in place of a flat 10 s pause):
+    // gear always (another rarity may be taken), any other item only when the last deposit did not leave some of it in the
+    // backpack. So a backpack whose chests have no room for what it holds doesn't start one deposit after another.
+    public static bool LootRearmsDeposit(uint item, bool isGear, IReadOnlySet<uint> keptByLastDeposit)
+    {
+        return isGear || !keptByLastDeposit.Contains(item);
+    }
+
     private static List<int[]> RuleRows(IReadOnlyList<GearRule> rules)
     {
         var rows = new List<int[]>(rules.Count);
@@ -1509,5 +1521,66 @@ public static class ChestRules
             state = new StoredState();
             return false;
         }
+    }
+}
+
+/// <summary>
+/// Always Tidy's wait after loot (since 1.2.7): loot that can give a deposit something new starts it, and any loot while it runs starts
+/// it again, so a burst of pickups ends in one deposit. Times are Environment.TickCount64 milliseconds.
+/// </summary>
+public sealed class LootDebounce
+{
+    private long _dueTick;
+
+    public bool Pending { get; private set; }
+
+    public void Loot(long now, long delayMilliseconds, bool rearms)
+    {
+        if (rearms || Pending)
+        {
+            Restart(now, delayMilliseconds);
+        }
+    }
+
+    public void Restart(long now, long delayMilliseconds)
+    {
+        _dueTick = now + Math.Max(0, delayMilliseconds);
+        Pending = true;
+    }
+
+    public bool Due(long now)
+    {
+        return Pending && now >= _dueTick;
+    }
+
+    public void Clear()
+    {
+        Pending = false;
+    }
+}
+
+/// <summary>
+/// Always Tidy's warning about what stayed in the backpack (since 1.2.7): each item is named once while it keeps staying, not after
+/// every loot. An item that stops staying is forgotten, so it is named again if it stays later; a deposit where nothing stays forgets all.
+/// </summary>
+public sealed class StayedWarning
+{
+    private HashSet<string> _warned = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The items of this deposit's stayed list not named yet, sorted; empty when there is nothing new to say.</summary>
+    public IReadOnlyList<string> Next(IEnumerable<string> stayedNames)
+    {
+        var now = new HashSet<string>(stayedNames, StringComparer.OrdinalIgnoreCase);
+        var fresh = new List<string>();
+        foreach (string name in now)
+        {
+            if (!_warned.Contains(name))
+            {
+                fresh.Add(name);
+            }
+        }
+        fresh.Sort(StringComparer.OrdinalIgnoreCase);
+        _warned = now;
+        return fresh;
     }
 }

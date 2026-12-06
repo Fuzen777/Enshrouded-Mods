@@ -72,8 +72,6 @@ public sealed class StreamlinedLogisticsMod : Mod
     private const int TextLookupsPerPost = 200;
     // A setting changed in the Settings tab is written once it has stayed the same this long (a slider changes every frame).
     private const long SettingSettleMilliseconds = 400;
-    // Auto Quick Deposit starts at most this often.
-    private const long AutoDepositPauseMilliseconds = 10_000;
     // Drag and drop between the two sides (since 0.10.9): Kiln's drag kinds, one per side the stack comes from.
     private const string StoredDragKind = "stored-stack";
     private const string HotbarsKeyPrefix = "hotbar/";
@@ -230,7 +228,11 @@ public sealed class StreamlinedLogisticsMod : Mod
     // Auto Quick Deposit (since 0.10.23): the game's "+N" pickups, and when the backpack was last checked after one.
     private EventSubscription? _pickups;
     private bool _pickupCheckPending;
-    private long _autoDepositNotBeforeTick;
+    // Since 1.2.7, in place of a 10 s pause between automatic deposits: the items the last quick deposit left in the backpack (loot
+    // of one of them starts no automatic deposit), Always Tidy's wait after loot, and what its warning already named.
+    private volatile IReadOnlySet<uint> _keptByLastDeposit = new HashSet<uint>();
+    private readonly LootDebounce _tidyWait = new();
+    private readonly StayedWarning _tidyStayedWarning = new();
     private readonly HashSet<uint> _playerInventoryOwners = new();
     private long _lastSortAt;
     private int _sortActionsLogged;
@@ -460,6 +462,7 @@ public sealed class StreamlinedLogisticsMod : Mod
                 _pickups?.Dispose();
                 _pickups = null;
                 _pickupCheckPending = false;
+                _tidyWait.Clear();
                 _stationDepositAtTick = 0;
                 _chestKindsLogged = false;
                 _layoutLogged = false;
@@ -491,9 +494,16 @@ public sealed class StreamlinedLogisticsMod : Mod
             }
             SalvageLootSoon();
             SyncChestButton();
-            if (_pickupCheckPending && _salvageQueue.Count == 0)
+            if (_salvageQueue.Count == 0)
             {
-                CheckBackpackAfterLoot();
+                if (_tidyWait.Due(Environment.TickCount64))
+                {
+                    TidyAfterLoot();
+                }
+                else if (_pickupCheckPending)
+                {
+                    CheckBackpackAfterLoot();
+                }
             }
             if (_screen?.IsOpen != true)
             {
@@ -1419,6 +1429,9 @@ public sealed class StreamlinedLogisticsMod : Mod
             return;
         }
         _busy = true;
+        // Any move of the mod's may make room in the chests or change the backpack: what the last deposit left is forgotten
+        // (a quick deposit sets it again).
+        _keptByLastDeposit = new HashSet<uint>();
         try
         {
             await action();
@@ -3076,6 +3089,10 @@ public sealed class StreamlinedLogisticsMod : Mod
             "When looting leaves fewer free backpack slots than Auto Deposit Free Slots, a quick deposit runs by itself (taking from your chests and crafting never start it).");
         SettingSlider(ui, "autoDepositFreeSlots", "Auto Deposit Free Slots", settings.AutoDepositFreeSlots, ChestRules.MinAutoDepositFreeSlots, ChestRules.MaxAutoDepositFreeSlots,
             "Auto Quick Deposit runs when fewer backpack slots than this are free, so several items arriving at once don't spill into the hotbar.\n1: only when the backpack is full.");
+        SettingToggle(ui, "alwaysTidy", "Always Tidy", settings.AlwaysTidy,
+            "A quick deposit follows every loot once looting has paused for the Tidy Delay, however many slots are free.\nIt waits while an inventory is open, and names once what no linked chest took. Needs Quick Deposit.");
+        SettingSlider(ui, "tidyDelaySeconds", "Tidy Delay (s)", settings.TidyDelaySeconds, ChestRules.MinTidyDelaySeconds, ChestRules.MaxTidyDelaySeconds,
+            "How long after the last loot Always Tidy's quick deposit runs. Each new loot restarts the wait.");
         SettingChoice(ui, "autoNameChests", "Auto-Name Chests", settings.AutoNameChests, ChestRules.AutoNameChoices,
             "When Quick Deposit or Re-Sort finds no chest named for an item with room, the closest chest that still has its default name is named for it.\nChildren: its sub-category (Weapons). Parent: its group (Gear).");
         DrawRules(ui, salvage: false);
@@ -3798,7 +3815,7 @@ public sealed class StreamlinedLogisticsMod : Mod
             _interactions = null;
             _stationDepositAtTick = 0;
         }
-        bool autoWanted = (wanted && (_settings?.Value.AutoQuickDeposit ?? false)) || (_settings?.Value.AutoSalvage ?? false);
+        bool autoWanted = (wanted && ((_settings?.Value.AutoQuickDeposit ?? false) || (_settings?.Value.AlwaysTidy ?? false))) || (_settings?.Value.AutoSalvage ?? false);
         if (autoWanted && _pickups == null)
         {
             try
@@ -3816,6 +3833,11 @@ public sealed class StreamlinedLogisticsMod : Mod
             _pickups.Dispose();
             _pickups = null;
             _pickupCheckPending = false;
+            _tidyWait.Clear();
+        }
+        if (!wanted || !(_settings?.Value.AlwaysTidy ?? false))
+        {
+            _tidyWait.Clear();
         }
     }
 
@@ -3839,7 +3861,16 @@ public sealed class StreamlinedLogisticsMod : Mod
         {
             return;
         }
-        _pickupCheckPending = _settings?.Value.AutoQuickDeposit ?? false;
+        ChestSettings? settings = _settings?.Value;
+        bool rearms = ChestRules.LootRearmsDeposit(pickup.ItemId, Items.Get(new ItemId(pickup.ItemId))?.IsGear == true, _keptByLastDeposit);
+        if (settings?.AlwaysTidy == true && settings.QuickDeposit)
+        {
+            _tidyWait.Loot(Environment.TickCount64, TidyDelayMilliseconds(), rearms);
+        }
+        else if (rearms && settings?.AutoQuickDeposit == true)
+        {
+            _pickupCheckPending = true;
+        }
         if ((_settings?.Value.AutoSalvage ?? false) && !pickup.SlotInventory.IsNone && _salvageQueue.Count < 64)
         {
             _salvageQueue.Add(new SalvageCandidate(SlotId.Of(pickup.SlotInventory, pickup.SlotIndex).Value, pickup.ItemId, Environment.TickCount64));
@@ -4065,16 +4096,17 @@ public sealed class StreamlinedLogisticsMod : Mod
         }
     }
 
-    // Once after loot arrived: a quick deposit when fewer backpack slots than Auto Deposit Free Slots are free, at most every few
-    // seconds, so a backpack that stays that full (nothing any chest takes) doesn't start one deposit after another.
+    // Once after loot arrived: a quick deposit when fewer backpack slots than Auto Deposit Free Slots are free. Up to 1.2.6 at most
+    // one every 10 s; now loot of an item the last deposit left in the backpack doesn't ask for this check (OnItemPickup), so a
+    // backpack that stays that full (nothing any chest takes) doesn't start one deposit after another. While the mod is busy, the
+    // check waits.
     private void CheckBackpackAfterLoot()
     {
-        _pickupCheckPending = false;
-        long now = Environment.TickCount64;
-        if (_busy || now < _autoDepositNotBeforeTick)
+        if (_busy)
         {
             return;
         }
+        _pickupCheckPending = false;
         int threshold = _settings?.Value.AutoDepositFreeSlots ?? ChestRules.DefaultAutoDepositFreeSlots;
         EntityId player = Client.LocalPlayer;
         if (player.IsNone || ReadPlayer(player) is not { } playerRead
@@ -4082,9 +4114,35 @@ public sealed class StreamlinedLogisticsMod : Mod
         {
             return;
         }
-        _autoDepositNotBeforeTick = now + AutoDepositPauseMilliseconds;
         Log.Info($"auto quick deposit: loot left fewer than {threshold} free backpack slots");
         Post(() => QuickDeposit("loot filled the backpack", quiet: true));
+    }
+
+    private long TidyDelayMilliseconds()
+    {
+        return Math.Clamp(_settings?.Value.TidyDelaySeconds ?? ChestRules.DefaultTidyDelaySeconds, ChestRules.MinTidyDelaySeconds, ChestRules.MaxTidyDelaySeconds) * 1000L;
+    }
+
+    // Always Tidy (since 1.2.7): looting has paused for the Tidy Delay, so a quiet quick deposit runs, whatever the free slots. While
+    // the mod moves items, or an inventory or the mod's screen is open (the player is sorting by hand), it waits another delay.
+    private void TidyAfterLoot()
+    {
+        ChestSettings? settings = _settings?.Value;
+        if (settings?.AlwaysTidy != true || !settings.QuickDeposit)
+        {
+            _tidyWait.Clear();
+            return;
+        }
+        long now = Environment.TickCount64;
+        if (_busy || _screen?.IsOpen == true || ShowsItemSlots(Ui.Screens.Current.Hud))
+        {
+            _tidyWait.Restart(now, TidyDelayMilliseconds());
+            return;
+        }
+        _tidyWait.Clear();
+        _pickupCheckPending = false;
+        Log.Info("always tidy: looting paused: quick deposit");
+        Post(() => QuickDeposit("Always Tidy", quiet: true, tidy: true));
     }
 
     /// <summary>True while GreeneyeDS's Quick Deposit is loaded and switched on: it then keeps G twice and the stations, and this mod leaves them alone.</summary>
@@ -4212,7 +4270,9 @@ public sealed class StreamlinedLogisticsMod : Mod
     // Deposit went to the chests of the base the player stood in, and found none in a base without storage chests). Only a
     // Quick Stack Station (baseFirst) puts the items into its own base's chests, and into the linked chests when that base has
     // none that takes deposits.
-    private async Task QuickDeposit(string trigger, bool baseFirst = false, bool quiet = false)
+    // Every quick deposit keeps the items it left in the backpack (_keptByLastDeposit). Always Tidy's (tidy) shows no summary and
+    // sends no chat report, since it follows every loot: it names once what stayed.
+    private async Task QuickDeposit(string trigger, bool baseFirst = false, bool quiet = false, bool tidy = false)
     {
         EntityId player = Client.LocalPlayer;
         if (!CanMove(player))
@@ -4239,8 +4299,17 @@ public sealed class StreamlinedLogisticsMod : Mod
             chests = ReadLinkedDepositChests(player);
         }
         string place = home == null ? "your linked chests" : $"the base \"{home.Name ?? "?"}\"";
+        var kept = new HashSet<uint>();
         if (chests.Count == 0)
         {
+            foreach (InventorySlot slot in playerRead.Contents.Slots)
+            {
+                if (!slot.IsEmpty && !slot.IsEquipped && playerRead.Layout.IsBackpackPage(slot.Slot.Inventory.Value))
+                {
+                    kept.Add(slot.Item.Value);
+                }
+            }
+            _keptByLastDeposit = kept;
             Log.Info($"quick deposit ({trigger}): none of the linked chests was found: nothing done");
             if (!quiet)
             {
@@ -4267,16 +4336,19 @@ public sealed class StreamlinedLogisticsMod : Mod
             if (favorites.Contains(slot.Item.Value, RarityOf(slot), slot.IsGear))
             {
                 favoriteStacks++;
+                kept.Add(slot.Item.Value);
                 continue;
             }
             if (ChestRules.IsToolEntry(Items.Get(slot.Item)?.Name))
             {
+                kept.Add(slot.Item.Value);
                 continue;
             }
             StackView view = ToStackView(player, slot);
             if (!DepositAllowedFor(view))
             {
                 belowRarityStacks++;
+                kept.Add(slot.Item.Value);
                 continue;
             }
             stacks.Add(view);
@@ -4332,6 +4404,7 @@ public sealed class StreamlinedLogisticsMod : Mod
             }
             if (left > 0)
             {
+                kept.Add(stack.Item);
                 if (!stayed.ContainsKey(itemName))
                 {
                     (string chestName, bool exists) = ChestNameFor(itemSection, itemCategories, chests);
@@ -4344,7 +4417,31 @@ public sealed class StreamlinedLogisticsMod : Mod
         {
             Hud.Toast($"Named {namedChests.Count} chest(s): {string.Join(", ", namedChests)}.", ToastKind.Info, 6);
         }
-        ReportDeposit(player, trigger, place, chests, received, stayed, ChestRules.MissingChestNames(stayedPlaces), favoriteStacks, belowRarityStacks, deposited);
+        _keptByLastDeposit = kept;
+        string? missingChestNames = ChestRules.MissingChestNames(stayedPlaces);
+        ReportDeposit(player, trigger, place, chests, received, stayed, missingChestNames, favoriteStacks, belowRarityStacks, deposited, quietSummary: tidy);
+        if (tidy)
+        {
+            WarnTidyStayed(stayed, missingChestNames);
+        }
+    }
+
+    // Always Tidy: what no linked chest took is named once (a toast and kiln.log), not after every loot; an item is named again
+    // only after a deposit where it did not stay.
+    private void WarnTidyStayed(Dictionary<string, long> stayed, string? missingChestNames)
+    {
+        IReadOnlyList<string> fresh = _tidyStayedWarning.Next(stayed.Keys);
+        if (fresh.Count == 0)
+        {
+            return;
+        }
+        string message = "No linked chest took: " + string.Join(", ", fresh) + ".";
+        Log.Info("always tidy: " + message + (missingChestNames != null ? " " + missingChestNames : ""));
+        Hud.Toast(message, ToastKind.Warning, 6);
+        if (missingChestNames != null)
+        {
+            Hud.Toast(missingChestNames, ToastKind.Info, 8);
+        }
     }
 
     // Auto-Name Chests (since 0.10.17, off by default): when no chest of this deposit named for the item has room for it (none is
@@ -4701,7 +4798,7 @@ public sealed class StreamlinedLogisticsMod : Mod
     }
 
     private void ReportDeposit(EntityId player, string trigger, string place, List<DepositChestState> chests, Dictionary<uint, Dictionary<string, long>> received,
-        Dictionary<string, long> stayed, string? missingChestNames, int favoriteStacks, int belowRarityStacks, long deposited, string action = "Quick Deposit")
+        Dictionary<string, long> stayed, string? missingChestNames, int favoriteStacks, int belowRarityStacks, long deposited, string action = "Quick Deposit", bool quietSummary = false)
     {
         var lines = new List<string>();
         foreach (DepositChestState chest in chests)
@@ -4727,8 +4824,11 @@ public sealed class StreamlinedLogisticsMod : Mod
         string? favoritesLine = keptParts.Count > 0 ? "Kept: " + string.Join(", ", keptParts) + "." : null;
 
         _status = summary;
-        Hud.Toast(summary, deposited > 0 ? ToastKind.Success : ToastKind.Info, 4);
-        if (missingChestNames != null)
+        if (!quietSummary)
+        {
+            Hud.Toast(summary, deposited > 0 ? ToastKind.Success : ToastKind.Info, 4);
+        }
+        if (missingChestNames != null && !quietSummary)
         {
             // What to name a chest, without opening the screen's categories (asked on 21 Nov 2026).
             Hud.Toast(missingChestNames, ToastKind.Info, 8);
@@ -4769,7 +4869,7 @@ public sealed class StreamlinedLogisticsMod : Mod
             Problem($"quick deposit: {reportPath} could not be written: {problem.Message}");
         }
 
-        if (!(_settings?.Value.DepositReportInChat ?? true) || !Chat.Available || deposited <= 0 && stayedLine == null)
+        if (quietSummary || !(_settings?.Value.DepositReportInChat ?? true) || !Chat.Available || deposited <= 0 && stayedLine == null)
         {
             return;
         }

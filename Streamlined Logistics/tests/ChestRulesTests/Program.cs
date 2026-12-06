@@ -191,6 +191,37 @@ Check(ChestRules.BackpackFreeSlots(layout, playerSlots) == 1, "the backpack's fr
 Check(ChestRules.AutoDepositWanted(4, 5) && !ChestRules.AutoDepositWanted(5, 5), "Auto Quick Deposit: fewer free slots than the threshold start it, as many don't");
 Check(ChestRules.AutoDepositWanted(0, 1) && !ChestRules.AutoDepositWanted(1, 1), "Auto Quick Deposit at 1: only a full backpack starts it, as up to 1.1.1");
 Check(ChestRules.AutoDepositWanted(0, 0) && !ChestRules.AutoDepositWanted(1, 0), "Auto Quick Deposit: a threshold below the range reads as 1");
+
+// Automatic deposits after loot (1.2.7): loot of an item the last deposit left in the backpack starts none; gear always may.
+var keptByDeposit = new HashSet<uint> { Wood };
+Check(!ChestRules.LootRearmsDeposit(Wood, isGear: false, keptByDeposit), "loot of an item the last deposit left starts no new one");
+Check(ChestRules.LootRearmsDeposit(Torch, isGear: false, keptByDeposit), "loot of an item the last deposit moved starts one");
+Check(ChestRules.LootRearmsDeposit(Sword, isGear: true, new HashSet<uint> { Sword }), "gear always starts one (another rarity may be taken)");
+Check(ChestRules.LootRearmsDeposit(Wood, isGear: false, new HashSet<uint>()), "after a move of the mod's (nothing kept), any loot starts one");
+
+// Always Tidy's wait: each loot restarts it, loot that can't start a deposit only extends one already waiting.
+var tidyWait = new LootDebounce();
+tidyWait.Loot(1000, 2000, rearms: false);
+Check(!tidyWait.Pending, "loot that can't give a deposit anything starts no wait");
+tidyWait.Loot(1000, 2000, rearms: true);
+Check(tidyWait.Pending && !tidyWait.Due(2999) && tidyWait.Due(3000), "loot starts the wait, due after the delay");
+tidyWait.Loot(2500, 2000, rearms: false);
+Check(!tidyWait.Due(3000) && tidyWait.Due(4500), "any loot while waiting restarts the wait");
+tidyWait.Restart(4500, 2000);
+Check(!tidyWait.Due(4500) && tidyWait.Due(6500), "a busy moment waits another delay");
+tidyWait.Clear();
+Check(!tidyWait.Pending && !tidyWait.Due(10_000), "a cleared wait is never due");
+tidyWait.Restart(0, 0);
+Check(tidyWait.Pending && tidyWait.Due(0), "a wait due at tick 0 still counts as waiting");
+
+// Always Tidy's warning: each item that stays is named once while it keeps staying.
+var stayedWarning = new StayedWarning();
+Check(stayedWarning.Next(new[] { "Wood Logs", "Bronze Sword" }).SequenceEqual(new[] { "Bronze Sword", "Wood Logs" }), "the first items to stay are named, sorted");
+Check(stayedWarning.Next(new[] { "wood logs", "Bronze Sword" }).Count == 0, "the same items staying again are not named again (case aside)");
+Check(stayedWarning.Next(new[] { "Wood Logs", "Torch" }).SequenceEqual(new[] { "Torch" }), "only a new item is named");
+Check(stayedWarning.Next(new[] { "Torch" }).Count == 0, "fewer items staying names nothing");
+Check(stayedWarning.Next(new[] { "Wood Logs", "Torch" }).SequenceEqual(new[] { "Wood Logs" }), "an item that stopped staying is named again when it stays again");
+Check(stayedWarning.Next(Array.Empty<string>()).Count == 0 && stayedWarning.Next(new[] { "Torch" }).SequenceEqual(new[] { "Torch" }), "a deposit where nothing stays forgets all");
 Destination? woodPlace = ChestRules.ChooseBackpackSlot(layout, playerSlots, Wood, 9999, isGear: false);
 Check(woodPlace == new Destination(10358, 2, 999), "wood goes onto the backpack's own stack of 9,000, with room for 999, not onto the stack in the equipment page");
 Destination? amberPlace = ChestRules.ChooseBackpackSlot(layout, playerSlots, 12345, 250, isGear: false);
