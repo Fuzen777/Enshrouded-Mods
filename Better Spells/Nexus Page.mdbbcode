@@ -6,7 +6,6 @@ bbcodeFormat: nexus
 # <span style="color: #e6a050">Better Spells</span>
 
 </div>
-
 <div style="text-align: center">
 
 *<span style="color: #e6a050">Installed way too many mods and now the balance is a mess ?</span>*
@@ -45,9 +44,9 @@ Simply press **F3** and explore the three tabs. Spells and Gems change live, ski
 
 ### Spells
 
-Each spell has multipliers for whatever applies to it : Mana Cost, Cast Time, Damage, Duration, Radius and, for anything you summon, Health. They go down as well as up (x0.1 to x10 for most, x50 for Damage).
+Each spell has multipliers for whatever applies to it : Mana Cost, Cast Time, Damage, Duration, Radius and, for anything you summon, Health. They go down as well as up (×0.1 to ×10 for most, ×50 for Damage).
 
-The **General** card sets all spells at once. It can multiply with what you set per spell, or act as a floor ("every spell at least x2 damage") and leave the stronger ones alone.
+The **General** card sets all spells at once. It can multiply with what you set per spell, or act as a floor ("every spell at least ×2 damage") and leave the stronger ones alone. Setting a given spell below ×1 ignores that floor, so you can have every spell at ×2 damage for instance, but this or that one at ×.
 
 Some spells get a few extras :
 
@@ -56,25 +55,29 @@ Some spells get a few extras :
   - **Max Totems** and **Max Skeletons** - up to 10 out at once, before skills add theirs. These two only apply once you reload your world.
   - **Invulnerable Totems**, and **Shots Through Walls** for totems and wisps.
   - **Perception** - how far a summon notices enemies.
-  - **Shot Lifetime** (bugfix) - in vanilla, a wisp’s shots fade after 2 s, which isn’t enough to cover its aggro range. They get 5 s by default, and you can change it.
+  - **Shot Lifetime** (bugfix) - in vanilla, a wisp’s shots fade after 2s, which isn’t enough to cover its aggro range. They get 5s by default, and you can change it.
   - Two experimental ones : **Enemies Ignore Totems** (they stop working as decoys) and **Keep Older Wisps** (a new cast no longer removes the previous wisps).
 - **Chain Lightning** - how far the chain jumps, and its lock-on range.
 - **Ball Lightning** - Speed and Hit Rate. It can go through walls too.
-- **Items** - Skull Vessel, Fire Wisp Scroll, Meteor Shower Scroll and Crawler Bomb are in as well, since the game treats them as spells. Vessels and wisp scrolls can give up to 5 per use.
+- **Items** - Skull Vessel, Fire Wisp Scroll, Meteor Shower Scroll and Crawler Bomb are in as well, since they are spells in disguise. Vessels and wisp scrolls can give up to 5 per use.
 
 ### Gems
 
 All 28 obtainable gems are there. You can change the damage of the ones that deal some, and pretty much every other number a gem has : durations, cooldowns, chances, regeneration, armor…
 
-The summoning gems (Skull, Wretch and Reaper) also let you set the summon’s level, or have it follow yours (experimental).
+The summoning gems (Skull, Wretch and Reaper) also let you set the summon’s level, or have it follow yours (experimental). Both can be combined so your summons are always X levels above or below yours.
 
 A gem picks up its new values the next time you equip its weapon or switch to it.
+
+*<span style="color: #7a8291">I only tested a small batch of gems since they aren’t super easy to come by ; report if anything is off.</span>*
 
 ### Skills
 
 This tab covers what your skill tree gives you : damage bonuses, attributes, auras, critical chance, resistances, armor, mana and stamina gains, healing…
 
 Each skill’s card shows its in-game description with your numbers in it. If going through them one by one sounds like a chore, **Groups** set a whole family at once (all Damage Bonuses, all Resistances…).
+
+Not everything was thoroughly tested since there are *a lot* of different effects, so consider it experimental.
 
 ---
 
@@ -100,7 +103,7 @@ The key can be changed in the Keys tab of Kiln’s menu (**Open Settings Window*
 
 - Damage multiplies the spell’s own share of the damage, not your staff’s.
 - Shroud Meteor’s ground cursor keeps its size when you raise its Radius (the impact area does grow). Growing it increased the terrain destruction area, which led to temporary freezes. Fun, but not something you’d actually want to deal with.
-- Chain Lightning’s Lock-On Range stops at x2 : the game caps it around x1.75 anyway.
+- Chain Lightning’s Lock-On Range stops at ×2 : the game caps it around ×1.75 anyway.
 - Skeleton Health may not follow the multiplier exactly.
 - Ice Totem’s chill keeps its normal length when you raise Totem Duration.
 - Heal spells aren’t covered yet… Might do them later.
