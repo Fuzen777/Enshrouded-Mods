@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Builds Calibrate (formerly Better Spells), a Kiln mod, and installs it as a Kiln drop-in.
+Builds Calibrate (formerly Better Spells), a Kiln mod, and packs it for the Kiln Launcher.
 
 .DESCRIPTION
 Calibrate (src\better-spells-kiln, id better-spells, kept from its old name) changes spells through Kiln's game data service while playing. Its settings are
@@ -10,15 +10,15 @@ The script runs the tests (tests\SpellRulesTests: the steps and calculations, th
 dump when -DumpPath exists), builds the mod against Kiln's assemblies in <game>\kiln\host, and puts the mod folder in
 dist\kiln\better-spells (kiln.mod.json, BetterSpells.dll and its pdb).
 
-With -Install it copies that folder to <game>\kiln\mods\better-spells, where Kiln loads it as a drop-in (the profile allows Kiln
-drop-ins). The game must be closed. The settings are not touched: they are in Kiln's profile, not in the mod's folder.
+With -Install it also packs that folder as Dist\Install\<Mod Name> <version>.zip (Scripts\InstallZip.ps1 of the Enshrouded
+folder), to add through the Kiln Launcher; the mod's older zips there are deleted. The settings are not touched: they are in Kiln's profile, not in the mod's folder.
 
 The two Shroudforge mods this one replaces, and their Build.ps1, are in the repository's history (tags better-spells/v2.0.9 and
 better-spells-live/v1.0.5).
 #>
 [CmdletBinding()]
 param(
-    # Also copy the mod into the game's Kiln drop-in folder (game closed).
+    # Also pack the mod as a zip in Dist\Install, to add through the Kiln Launcher.
     [switch]$Install,
     [string]$GamePath = 'D:\SteamLibrary\steamapps\common\Enshrouded',
     # The offline game data dump of the game's build; the name patterns are checked against it when it exists.
@@ -55,9 +55,7 @@ foreach ($name in "$($manifest.entryAssembly)", [IO.Path]::ChangeExtension($mani
 Write-Host "Built $modRoot ($($manifest.name) $($manifest.version))"
 
 if ($Install) {
-    if (Get-Process enshrouded -ErrorAction SilentlyContinue) { throw 'The game is running: close it first, Kiln has the mod loaded.' }
-    $dropinRoot = Join-Path $GamePath "kiln\mods\$($manifest.id)"
-    if (Test-Path $dropinRoot) { Remove-Item $dropinRoot -Recurse -Force }
-    Copy-Item $modRoot $dropinRoot -Recurse
-    Write-Host "Installed in $dropinRoot"
+    # Packed for the Kiln Launcher, which keeps it in Kiln's Library; nothing is copied into the game folder.
+    . (Join-Path $PSScriptRoot '..\..\..\Scripts\InstallZip.ps1')
+    New-InstallZip -ModFolder $modRoot
 }

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Builds Focus Gain, a Kiln mod, and installs it as a Kiln drop-in.
+Builds Focus Gain, a Kiln mod, and packs it for the Kiln Launcher.
 
 .DESCRIPTION
 Focus Gain (src\focus-gain-kiln, id focus-gain) changes focus per hit, the felling axe spin and special costs through Kiln's game data
@@ -9,15 +9,14 @@ service while playing. Its settings are in the Kiln menu and in the kiln config 
 The script builds the mod against Kiln's assemblies in <game>\kiln\host and puts the mod folder in dist\kiln\focus-gain
 (kiln.mod.json, FocusGain.dll and its pdb).
 
-With -Install it copies that folder to <game>\kiln\mods\focus-gain, where Kiln loads it as a drop-in, and switches off the Shroudforge
-version (mods\tool-focus) by setting "enabled": false in its extended.mod.json in place (the file is a Vortex hardlink), since both
-together would multiply focus twice. The game must be closed.
+With -Install it also packs that folder as Dist\Install\<Mod Name> <version>.zip (Scripts\InstallZip.ps1 of the Enshrouded
+folder), to add through the Kiln Launcher; the mod's older zips there are deleted.
 
 The Shroudforge Lua version (1.0.5) stays in src\tool-focus for reference.
 #>
 [CmdletBinding()]
 param(
-    # Also copy the mod into the game's Kiln drop-in folder (game closed).
+    # Also pack the mod as a zip in Dist\Install, to add through the Kiln Launcher.
     [switch]$Install,
     [string]$GamePath = 'D:\SteamLibrary\steamapps\common\Enshrouded'
 )
@@ -47,27 +46,7 @@ foreach ($name in "$($manifest.entryAssembly)", [IO.Path]::ChangeExtension($mani
 Write-Host "Built $modRoot ($($manifest.name) $($manifest.version))"
 
 if ($Install) {
-    if (Get-Process enshrouded -ErrorAction SilentlyContinue) { throw 'The game is running: close it first, Kiln has the mod loaded.' }
-    $dropinRoot = Join-Path $GamePath "kiln\mods\$($manifest.id)"
-    if (Test-Path $dropinRoot) { Remove-Item $dropinRoot -Recurse -Force }
-    Copy-Item $modRoot $dropinRoot -Recurse
-    Write-Host "Installed in $dropinRoot"
-
-    # The Shroudforge version: switched off in place, so the Vortex hardlink holds.
-    $oldManifest = Join-Path $GamePath 'mods\tool-focus\extended.mod.json'
-    if (Test-Path $oldManifest) {
-        $text = [IO.File]::ReadAllText($oldManifest)
-        $switched = [Text.RegularExpressions.Regex]::Replace($text, '"enabled"\s*:\s*true', '"enabled": false', 1)
-        if ($switched -ne $text) {
-            $stream = [IO.File]::Open($oldManifest, [IO.FileMode]::Open, [IO.FileAccess]::Write)
-            try {
-                $stream.SetLength(0)
-                $bytes = (New-Object Text.UTF8Encoding $false).GetBytes($switched)
-                $stream.Write($bytes, 0, $bytes.Length)
-            } finally { $stream.Dispose() }
-            Write-Host "Switched off the Shroudforge version in $oldManifest (remove it in Vortex to tidy up)"
-        } else {
-            Write-Host "The Shroudforge version in $oldManifest is already switched off"
-        }
-    }
+    # Packed for the Kiln Launcher, which keeps it in Kiln's Library; nothing is copied into the game folder.
+    . (Join-Path $PSScriptRoot '..\..\..\Scripts\InstallZip.ps1')
+    New-InstallZip -ModFolder $modRoot
 }

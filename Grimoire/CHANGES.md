@@ -1,6 +1,6 @@
 # Grimoire - Spells and Arrows Slots
 
-Kiln mod (C#, id `grimoire`) that keeps spells and arrows out of the backpack in slots of their own, equipped and listed in the HUD in the player's own order (the equipped stack takes one backpack slot). Source in `src`, tests in `tests\GrimoireRulesTests` (the rules without the game). `Scripts\Build.ps1` runs the tests and builds the mod into `dist\grimoire`; with `-Install` it copies it to `<game>\kiln\mods\grimoire` (game closed). The settings are in Kiln's profile (`%LOCALAPPDATA%\Kiln\profiles\my-mods\config\grimoire.json`), so an install never touches them. Tags are `grimoire/vX.Y.Z`.
+Kiln mod (C#, id `grimoire`) that keeps spells and arrows out of the backpack in slots of their own, equipped and listed in the HUD in the player's own order (the equipped stack takes one backpack slot). Source in `src`, tests in `tests\GrimoireRulesTests` (the rules without the game). `Scripts\Build.ps1` runs the tests and builds the mod into `dist\grimoire`; with `-Install` it also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`Scripts\InstallZip.ps1`). The settings are in Kiln's profile (`%LOCALAPPDATA%\Kiln\profiles\my-mods\config\grimoire.json`), so an install never touches them. Tags are `grimoire/vX.Y.Z`.
 
 It was the spellbook of Better Spells (3.3.0-dev.1 to dev.11, 23 and 24 Nov 2026); that history, with what was found in game, is in `..\Better Spells\CHANGES.md`.
 

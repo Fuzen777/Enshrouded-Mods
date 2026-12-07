@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Builds Perennial Crops, a Kiln mod, and installs it as a Kiln drop-in.
+Builds Perennial Crops, a Kiln mod, and packs it for the Kiln Launcher.
 
 .DESCRIPTION
 Perennial Crops makes every planted crop keep producing after harvest, as the game's own banana, coconut, coffee, date palm and hazelnut do.
@@ -10,12 +10,12 @@ game's data, which Kiln's launcher makes at Play.
 The script runs the planner tests (tests\CropPlannerTests, on that snapshot), builds src\ against Kiln's assemblies in <game>\kiln\host, and puts
 the mod folder in dist\perennial-crops (kiln.mod.json, PerennialCrops.dll and its pdb).
 
-With -Install it copies that folder to <game>\kiln\mods\perennial-crops, where Kiln loads it as a drop-in (the profile allows Kiln drop-ins).
-The game must be closed.
+With -Install it also packs that folder as Dist\Install\<Mod Name> <version>.zip (Scripts\InstallZip.ps1 of the Enshrouded
+folder), to add through the Kiln Launcher; the mod's older zips there are deleted.
 #>
 [CmdletBinding()]
 param(
-    # Also copy the mod into the game's Kiln drop-in folder (game closed).
+    # Also pack the mod as a zip in Dist\Install, to add through the Kiln Launcher.
     [switch]$Install,
     [string]$GamePath = 'D:\SteamLibrary\steamapps\common\Enshrouded'
 )
@@ -48,9 +48,7 @@ foreach ($name in "$($manifest.entryAssembly)", [IO.Path]::ChangeExtension($mani
 Write-Host "Built $modRoot ($($manifest.name) $($manifest.version))"
 
 if ($Install) {
-    if (Get-Process enshrouded -ErrorAction SilentlyContinue) { throw 'The game is running: close it first, Kiln has the mod loaded.' }
-    $dropinRoot = Join-Path $GamePath "kiln\mods\$($manifest.id)"
-    if (Test-Path $dropinRoot) { Remove-Item $dropinRoot -Recurse -Force }
-    Copy-Item $modRoot $dropinRoot -Recurse
-    Write-Host "Installed in $dropinRoot"
+    # Packed for the Kiln Launcher, which keeps it in Kiln's Library; nothing is copied into the game folder.
+    . (Join-Path $PSScriptRoot '..\..\..\Scripts\InstallZip.ps1')
+    New-InstallZip -ModFolder $modRoot
 }
