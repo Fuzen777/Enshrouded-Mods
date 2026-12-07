@@ -1,7 +1,7 @@
 {
   "id": "focus-gain",
   "name": "Focus Gain",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Felling axes, pickaxes and weapons give more focus per hit, so their special abilities are ready sooner. One multiplier per kind of gear, a wider felling axe spin, cheaper specials and focus for each kill. Every setting applies while playing.",
   "authors": [
     "Fuzen777"

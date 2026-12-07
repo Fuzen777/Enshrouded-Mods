@@ -31,8 +31,10 @@ So Focus Gain fills the bar faster : three times as fast with felling axes and
 - **Felling axes and pickaxes** - 9 focus per hit instead of 3.
 - **Weapons** - 6 to 10 focus per hit instead of 3 to 5, depending on the weapon. Unarmed hits count too.
 - **Felling axe special** - the spin reaches 6 m around you instead of 3 m.
+- **Cheaper specials** - **Weapon Special Cost Multiplier** and **Tool Special Cost Multiplier** lower what a special costs. Vanilla by default.
+- **Focus On Kill** - off by default. The killing blow on an enemy or an animal gives you that much focus. Only in single-player or a world you host.
 
-All three are multipliers you can change in Shroudforge’s menu (**F9**) : up to ×20 for focus, up to ×4 for the spin’s range. ×1 is vanilla, and a change applies the next time you start the game.
+Each kind of gear has its own focus multiplier, up to ×20 : felling axes, pickaxes, melee weapons, bows, magic (staffs and wands) and unarmed. The spin’s range goes up to ×4, and ×1 is vanilla. Everything is in Kiln’s menu (**Mods**, **Focus Gain**) and applies while you play.
 
 ---
 
@@ -40,14 +42,17 @@ All three are multipliers you can change in Shroudforge’s menu (**F9**) : up
 
 ### Requirements
 
-- [Shroudforge (Enshrouded Mod Loader)](https://www.nexusmods.com/enshrouded/mods/147). Made and tested with Shroudforge 1.7.9.
+- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.31 or newer**.
 
 ### Installation
 
-- **Vortex** - click **Mod Manager Download**, then deploy.
-- **Manual** - extract the archive into the **mods** folder of your Enshrouded folder. You should end up with **Enshrouded\\mods\\tool-focus\\mod.json**.
+1. Close the game.
+2. Add the archive through Kiln.
+3. Start the game.
 
-Then start the game through Shroudforge as usual.
+To install it by hand, extract the archive into **Enshrouded\\kiln\\mods**, so you end up with **Enshrouded\\kiln\\mods\\focus-gain\\kiln.mod.json**.
+
+Coming from the Shroudforge version (1.0.5 and earlier) ? Remove it first (its folder is **mods\\tool-focus**), or focus gets multiplied twice. Its F9 settings don’t carry over.
 
 ### Compatibility
 
@@ -60,4 +65,4 @@ Then start the game through Shroudforge as usual.
 
 ## Credits
 
-- bonsaibauer, for Shroudforge.
+- The Kiln team, for the loader.

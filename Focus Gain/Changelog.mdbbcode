@@ -1,0 +1,13 @@
+---
+lintDisable: [ MD041 ]
+---
+## 2.1.0
+
+```
+Kiln - Focus Gain is now a Kiln mod and no longer needs Shroudforge. Every setting is in Kiln's menu and applies while you play, no restart needed.
+Upgrading - turn off or remove the Shroudforge version (the tool-focus folder) first, or focus gets multiplied twice. Your F9 settings don't carry over.
+Focus multipliers - one per kind of gear instead of Tool and Weapon: Felling Axe and Pickaxe (3 by default), Melee, Bow, Magic and Unarmed (2 by default).
+Special Cost - new Weapon Special Cost Multiplier and Tool Special Cost Multiplier settings, at 1 (vanilla) by default. Lower them to make specials cheaper.
+Focus On Kill - new setting, off by default. The killing blow on an enemy or an animal gives you that much focus. Single-player or a world you host only.
+Mod Icon - the mod now shows its own icon in Kiln's mod list.
+```
