@@ -527,9 +527,13 @@ public sealed class StreamlinedLogisticsMod : Mod
                 Post(() => QuickDeposit("Quick Stack Station", baseFirst: true));
             }
             StationOutputsIfDue();
-            SalvageLootSoon();
+            bool combatHold = HoldForCombat();
+            if (!combatHold)
+            {
+                SalvageLootSoon();
+            }
             SyncChestButton();
-            if (_salvageQueue.Count == 0)
+            if (_salvageQueue.Count == 0 && !combatHold)
             {
                 if (_tidyWait.Due(Environment.TickCount64))
                 {
@@ -3130,6 +3134,8 @@ public sealed class StreamlinedLogisticsMod : Mod
             "A quick deposit follows every loot once looting has paused for the Tidy Delay, however many slots are free.\nIt waits while an inventory is open, and names once what no linked chest took. Needs Quick Deposit.");
         SettingSlider(ui, "tidyDelaySeconds", "Tidy Delay (s)", settings.TidyDelaySeconds, ChestRules.MinTidyDelaySeconds, ChestRules.MaxTidyDelaySeconds,
             "How long after the last loot Always Tidy's quick deposit runs. Each new loot restarts the wait.");
+        SettingToggle(ui, "pauseInCombat", "Pause In Combat", settings.PauseInCombat,
+            "While you are in combat (and 3 s after), Always Tidy, Auto Quick Deposit and Auto Salvage wait, so no deposit or salvage runs mid-fight.\nWhat they queued runs once the fight is over. Quick Deposit by hand (G twice) still works.");
         SettingToggle(ui, "stationAutoDeposit", "Station Auto Deposit", settings.StationAutoDeposit,
             "Production stations put their finished items (and what is left of an earlier recipe) into your linked chests,\nby Quick Deposit's rules, every Station Deposit Interval. What no linked chest takes stays. Queued ingredients are never moved.");
         SettingSlider(ui, "stationDepositSeconds", "Station Deposit Interval (s)", settings.StationDepositSeconds, ChestRules.MinStationDepositSeconds, ChestRules.MaxStationDepositSeconds,
@@ -3964,6 +3970,36 @@ public sealed class StreamlinedLogisticsMod : Mod
 
     // The world's thread, at each step while loot waits: the looted gear that is due is looked at (one task for all of it); the
     // backpack check of Auto Quick Deposit waits until the queue is empty.
+    // Pause In Combat (1.4.1, the user, 7 Dec 2026: no deposits, salvage and their toasts in the middle of a fight). While the
+    // game marks the local player InCombat, and CombatReleaseMilliseconds after, Always Tidy, Auto Quick Deposit and Auto Salvage
+    // wait; what they queued runs once the fight is over. A state Kiln cannot read here counts as not in combat.
+    private const long CombatReleaseMilliseconds = 3000;
+    private long _combatHoldUntil;
+    private bool _combatHoldLogged;
+
+    private bool HoldForCombat()
+    {
+        if (_settings?.Value.PauseInCombat != true)
+        {
+            _combatHoldUntil = 0;
+            _combatHoldLogged = false;
+            return false;
+        }
+        long now = Environment.TickCount64;
+        EntityId player = Client.LocalPlayer;
+        if (!player.IsNone && PlayerStates.Check(player, PlayerStateId.InCombat) == true)
+        {
+            _combatHoldUntil = now + CombatReleaseMilliseconds;
+        }
+        bool hold = now < _combatHoldUntil;
+        if (hold != _combatHoldLogged)
+        {
+            _combatHoldLogged = hold;
+            Log.Info(hold ? "pause in combat: in combat, auto deposits and salvage wait" : "pause in combat: out of combat, auto deposits and salvage go on");
+        }
+        return hold;
+    }
+
     private void SalvageLootSoon()
     {
         if (_salvageQueue.Count == 0 || _busy)

@@ -7,6 +7,13 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` copies it to `<game>\kiln\mods\streamlined-logistics`, where Kiln loads it as a drop-in (game closed).
 
 
+## 1.4.1
+
+- **Pause In Combat** (the user, 7 Dec 2026: Always Tidy's deposits and their toasts kept coming mid-fight). New setting **Pause In Combat** (`pauseInCombat`, on by default), in the Settings tab under Tidy Delay. While the game marks the local player `InCombat` (`PlayerStates.Check(player, PlayerStateId.InCombat)`, Kiln.Players), and 3 s after, Always Tidy, Auto Quick Deposit and Auto Salvage wait; what they queued runs once the fight is over. Quick Deposit by hand (G twice), Quick Stack Stations and Station Auto Deposit are not held. kiln.log says `pause in combat: in combat, ...` and `... out of combat, ...` at each change. A state Kiln can't read counts as not in combat. Not a frame-rate fix: in the fight that prompted it (Kiln 32.27) SL cost 1 to 11 ms/s, about 0.2 ms per server step at most.
+
+> [!warning]
+> Not yet seen in game.
+
 ## 1.4.0
 
 - **Nexus upload of 1.3.6** (asked 7 Dec 2026): no code change; the version moved and the mod icon ships. The last upload was 1.3.1 (its archive was the one in `Dist`); 1.3.2 to 1.3.4 had changelog entries but were never uploaded, so they are folded into 1.4.0 with 1.3.5 and 1.3.6. Station Auto Deposit credits CharosDX's mod (Nexus 493) in the changelog and on the Nexus page (Quick Deposit section and Credits); the page also gains Craft From Station Outputs, Choose Items from any game item (Kiln 0.2.0-dev.32.24) and Icon Size.

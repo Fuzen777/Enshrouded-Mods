@@ -79,6 +79,10 @@ public sealed class ChestSettings
     [Range(ChestRules.MinTidyDelaySeconds, ChestRules.MaxTidyDelaySeconds)]
     public int TidyDelaySeconds { get; set; } = ChestRules.DefaultTidyDelaySeconds;
 
+    [ConfigKey("pauseInCombat")]
+    [Comment("Pause In Combat. On (the default): while the game says you are in combat, and 3 s after, Always Tidy, Auto Quick Deposit and Auto Salvage wait; what they queued runs once the fight is over. Quick Deposit by hand still works.")]
+    public bool PauseInCombat { get; set; } = true;
+
     [ConfigKey("stationAutoDeposit")]
     [Comment("Station Auto Deposit. On: every Station Deposit Interval, the production stations of the world you host put their finished items (and what is left of an earlier recipe) into your linked chests, by Quick Deposit's rules: stacks the chests already hold are topped up, the rest goes to a chest named for its category or already holding the item. What no linked chest takes stays in the station. Queued ingredients are never moved.")]
     public bool StationAutoDeposit { get; set; }
