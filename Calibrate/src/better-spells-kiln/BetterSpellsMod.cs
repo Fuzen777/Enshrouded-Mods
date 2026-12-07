@@ -2116,7 +2116,10 @@ public sealed partial class BetterSpellsMod : Mod
                         {
                             break;
                         }
-                        if (!skills.Contains(RequiredSkill(sequence, spawnEvent)) || !SpellRules.Same(Original(sequence, spawnEvent + ".chance"), stat.GameValue))
+                        // The game chance picks the event (only the Multi Shot events of these sequences are below 1); the node, when it
+                        // can be read, must be one of the stat's.
+                        Guid required = RequiredSkill(sequence, spawnEvent);
+                        if ((required != Guid.Empty && !skills.Contains(required)) || !SpellRules.Same(Original(sequence, spawnEvent + ".chance"), stat.GameValue))
                         {
                             continue;
                         }
@@ -2158,14 +2161,21 @@ public sealed partial class BetterSpellsMod : Mod
 
     private const int MaxSpawnEventsTried = 64;
 
-    // The skill node a sequence event needs (its requiredSkill GUID); empty when it needs none or it can't be read.
+    // The skill node a sequence event needs (its requiredSkill GUID); empty when it needs none or it can't be read. GetJson answers
+    // {"value", "original", "writable"}, not the bare value (1.5.3 read the whole object and so matched no event).
     private static Guid RequiredSkill(GameDataEntry sequence, string spawnEvent)
     {
+        string path = spawnEvent + ".requiredSkill";
         try
         {
-            System.Text.Json.Nodes.JsonNode? node = sequence.GetJson(spawnEvent + ".requiredSkill");
-            string text = node is System.Text.Json.Nodes.JsonValue jsonValue && jsonValue.TryGetValue(out string? found) ? found : node?.ToString() ?? "";
-            return Guid.TryParse(text.Trim('"'), out Guid guid) ? guid : Guid.Empty;
+            Guid guid = sequence.Original(path).Guid;
+            if (guid != Guid.Empty)
+            {
+                return guid;
+            }
+            System.Text.Json.Nodes.JsonNode? node = sequence.GetJson(path)?["original"];
+            string text = node is System.Text.Json.Nodes.JsonValue jsonValue && jsonValue.TryGetValue(out string? found) ? found : "";
+            return Guid.TryParse(text, out guid) ? guid : Guid.Empty;
         }
         catch (Exception error) when (IsRefusal(error))
         {
