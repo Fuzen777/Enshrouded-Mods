@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -346,6 +347,15 @@ public sealed class StreamlinedLogisticsMod : Mod
     // The category whose items are being chosen below the list (since 1.2.8), and that list's search.
     private string? _pickingCategory;
     private string _pickSearch = "";
+    // Choose Items with Kiln's item picker (since 1.3.3, Kiln 0.2.0-dev.32.24): every item of the game, had or not. Kept as
+    // object so that an older Kiln, which lacks the type, never loads it: there the checkbox list of the items you have stays.
+    private object? _catalogPicker;
+    private bool _catalogPickerBroken;
+    // The category's items in the game's list, made again when the category, the file or the game's list changes.
+    private CategoryTable? _catalogItemsTable;
+    private string? _catalogItemsCategory;
+    private long _catalogItemsRevision = -1;
+    private List<(uint Id, string Name, string DebugName)> _catalogItemsIn = new();
     private Side _selectedSide;
     private string? _selectedKey;
     private bool _cellRightClicked;
@@ -2388,9 +2398,9 @@ public sealed class StreamlinedLogisticsMod : Mod
             (string text, out string result, out string error) => CategoryFileEditor.TrySetGroup(text, name, group, out result, out error));
     }
 
-    private Task SetItemInOwnCategory(uint item, string itemName, string name, bool isIn)
+    private Task SetItemInOwnCategory(uint item, string itemName, string name, bool isIn, string? knownDebugName = null)
     {
-        string? debugName = Items.Get(new ItemId(item))?.Name;
+        string? debugName = !string.IsNullOrWhiteSpace(knownDebugName) ? knownDebugName : Items.Get(new ItemId(item))?.Name;
         if (string.IsNullOrWhiteSpace(debugName) || _toolEntries.ContainsKey(item))
         {
             _status = $"{itemName} can't be put in a category: the game gives it no name the file can use.";
@@ -5972,7 +5982,7 @@ public sealed class StreamlinedLogisticsMod : Mod
                         _pickingCategory = picking ? null : category.Name;
                         _pickSearch = "";
                     }
-                    ui.Tooltip("Lists the items of your linked chests, hotbars and backpack, to tick the ones this category takes.");
+                    ui.Tooltip("Shows this category's items, to remove some or add any item of the game.");
                     ui.SameLine();
                     if (ui.SmallButton("Rename"))
                     {
@@ -6013,6 +6023,22 @@ public sealed class StreamlinedLogisticsMod : Mod
     // backpack, once each, by name, with a checkbox. The search keeps the rows whose name has every word typed.
     private void DrawItemPicker(UiDraw ui, Snapshot snapshot, OwnCategory category)
     {
+        if (!_catalogPickerBroken)
+        {
+            try
+            {
+                if (DrawCatalogPicker(ui, category))
+                {
+                    return;
+                }
+            }
+            catch (Exception e) when (e is TypeLoadException or MissingMethodException or MissingFieldException or MissingMemberException or FileNotFoundException)
+            {
+                // Thrown when the method is compiled, before it draws anything: an older Kiln.
+                _catalogPickerBroken = true;
+                Log.Info($"choose items: Kiln's item picker is not available ({e.GetType().Name}), the list of the items you have is used");
+            }
+        }
         ui.Separator("Items In " + category.Name);
         ui.NextItemWidth(220 * ui.Scale);
         ui.InputText("Search##pick-search", ref _pickSearch, 64);
@@ -6075,6 +6101,98 @@ public sealed class StreamlinedLogisticsMod : Mod
         }
         ui.EndChild();
     }
+
+#pragma warning disable KILNX033 // Kiln's item picker and the game's item list are experimental in 0.2.0-dev.32.24
+    // Choose Items on Kiln 0.2.0-dev.32.24 and newer (since 1.3.3): the category's items with Remove, then Kiln's item picker
+    // (UiItemPicker over GameItemCatalog: the game's own items, also those nobody has yet) to add one. False: use the old list.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private bool DrawCatalogPicker(UiDraw ui, OwnCategory category)
+    {
+        CategoryTable? table = _categories;
+        if (table == null)
+        {
+            return false;
+        }
+        ui.Separator("Items In " + category.Name);
+        if (ui.Button("Done##pick-done"))
+        {
+            _pickingCategory = null;
+            return true;
+        }
+        if (!GameItemCatalog.Ready)
+        {
+            ui.TextDisabled("Reading the game's items...");
+            return true;
+        }
+        var picker = _catalogPicker as UiItemPicker;
+        if (picker == null)
+        {
+            picker = new UiItemPicker();
+            _catalogPicker = picker;
+        }
+        long revision = GameItemCatalog.Revision;
+        if (!ReferenceEquals(table, _catalogItemsTable) || _catalogItemsCategory != category.Name || _catalogItemsRevision != revision)
+        {
+            // BitsOf walks every category's entries: done once per change, never per frame.
+            var itemsIn = new List<(uint Id, string Name, string DebugName)>();
+            var idsIn = new HashSet<uint>();
+            foreach (GameItemEntry entry in GameItemCatalog.All)
+            {
+                if (!string.IsNullOrWhiteSpace(entry.DebugName) && (table.BitsOf(entry.Id.Value, entry.DebugName) & category.Bit) != 0 && idsIn.Add(entry.Id.Value))
+                {
+                    itemsIn.Add((entry.Id.Value, entry.DisplayName, entry.DebugName!));
+                }
+            }
+            itemsIn.Sort((left, right) => string.Compare(left.Name, right.Name, StringComparison.CurrentCultureIgnoreCase));
+            _catalogItemsIn = itemsIn;
+            _catalogItemsTable = table;
+            _catalogItemsCategory = category.Name;
+            _catalogItemsRevision = revision;
+            // Only items the file can name, and not those the category already takes.
+            picker.Filter = entry => !string.IsNullOrWhiteSpace(entry.DebugName) && !idsIn.Contains(entry.Id.Value);
+        }
+        string name = category.Name;
+        if (_catalogItemsIn.Count == 0)
+        {
+            ui.TextDisabled("No items yet.");
+        }
+        else if (ui.BeginChild("in-items", 0, Math.Min(_catalogItemsIn.Count * 28f + 8f, 168f) * ui.Scale))
+        {
+            foreach ((uint id, string itemName, string debugName) in _catalogItemsIn)
+            {
+                using (ui.Id("in:" + id.ToString(CultureInfo.InvariantCulture)))
+                {
+                    ui.ItemIconTrimmed(new ItemId(id), 20 * _iconScale * ui.Scale);
+                    ui.SameLine();
+                    ui.Text(itemName);
+                    ui.SameLine();
+                    if (ui.SmallButton("Remove"))
+                    {
+                        Post(() => SetItemInOwnCategory(id, itemName, name, false, debugName));
+                    }
+                }
+            }
+        }
+        if (_catalogItemsIn.Count > 0)
+        {
+            ui.EndChild();
+        }
+        ui.Separator("Add Items");
+        if (ui.BeginChild("add-items", 0, 320 * ui.Scale))
+        {
+            if (picker.Draw(ui, "sl.add-item") == UiItemPickerResult.Picked && GameItemCatalog.Get(picker.Picked) is { } picked
+                && !string.IsNullOrWhiteSpace(picked.DebugName))
+            {
+                uint id = picked.Id.Value;
+                string itemName = picked.DisplayName;
+                string debugName = picked.DebugName!;
+                Post(() => SetItemInOwnCategory(id, itemName, name, true, debugName));
+            }
+        }
+        ui.EndChild();
+        return true;
+    }
+#pragma warning restore KILNX033
 
     private static bool ContainsIgnoringCase(IReadOnlyList<string> list, string value)
     {

@@ -7,6 +7,13 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` copies it to `<game>\kiln\mods\streamlined-logistics`, where Kiln loads it as a drop-in (game closed).
 
 
+## 1.3.3
+
+- **Choose Items picks from every item of the game** (the user, 7 Dec 2026, with Kiln 0.2.0-dev.32.24's `UiItemPicker`). On Kiln 32.24 and newer, Choose Items on the Categories tab shows **Items In <name>**: every item of the game the category takes (wildcards and `-name` entries applied, from `GameItemCatalog`), each with **Remove**, then **Add Items**: Kiln's searchable item picker (game look, names in the player's language, grouped by category) offering every item the file can name that the category doesn't take yet. A pick adds it at once (`SetItemInOwnCategory` now takes the catalog's debug name). So items you don't have yet can be added. The category's list is made again only when the category, the file or the game's item list changes (`BitsOf` walks every category). `UiItemPicker` and `GameItemCatalog` are experimental (KILNX033, suppressed around `DrawCatalogPicker`). On an older Kiln, the method fails to compile on first use (`TypeLoadException` and similar, caught once) and the 1.2.8 checkbox list of the items you have stays; the manifest's apiVersion is unchanged.
+
+> [!warning]
+> Not yet seen in game.
+
 ## 1.3.2
 
 - **Icon Size** (Nexus request, 7 Dec 2026: "UI options, e.g. change icon size, change font typeface and size, scale overall size"). New setting **Icon Size (%)** (`iconSizePercent`, 50 to 200, default 100), in the Settings tab under a new **Display** heading and on Kiln's mod page. It scales the list icons (30 px), the grid cells (58 px) and the Choose Items icons; the grid icon's 64-pixel cap grows with it above 100 % (larger cells show fewer icons at once, so Kiln's icon cache still holds a screenful). A value being dragged shows at once. Overall size and text size are left to Kiln's own **Size** and **Text Size** (Settings > Kiln), which SL already follows; a font choice was judged not worth it for one mod.
