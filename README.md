@@ -5,7 +5,7 @@ Source of Fuzen777's Enshrouded mods, shared so other modders can read how they 
 | Mod | Loader | What it does |
 |---|---|---|
 | [Auto Doors Kiln](Auto%20Doors%20Kiln) | Kiln (C#) | Doors open and close by themselves, by sending the game's own `ToggleInteractionEvent` from an ECS program |
-| [Better Spells](Better%20Spells) | Kiln (C#) | Per-spell duration, damage, area and summon settings |
+| [Calibrate](Calibrate) | Kiln (C#) | Build your own balance: settings for every spell, weapon gem and skill, and a Spell Stats window (formerly Better Spells) |
 | [Grimoire](Grimoire) | Kiln (C#) | Spells and arrows kept out of the backpack in slots of their own, equipped and listed in your own order |
 | [Focus Gain](Focus%20Gain) | Shroudforge (Lua) | More focus per hit from felling axes, pickaxes and weapons, and a wider felling axe special |
 | [Perennial Crops](Perennial%20Crops) | Kiln (C#) | Planted crops keep producing after harvest, the way the game's own perennials do, with area harvest of the same kind and a Shift+F6 settings window |

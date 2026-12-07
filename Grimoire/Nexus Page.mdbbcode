@@ -33,7 +33,7 @@ Press **F3** to open the grimoire and fill it. It hooks into the game’s own eq
 
 ### Grimoire Window
 
-- Opened with **F3** by default ; size and location are remembered. If [Better Spells](https://www.nexusmods.com/games/enshrouded/mods/408) is installed, it will open next to it, whether they are opened at the same time or one by one.
+- Opened with **F3** by default ; size and location are remembered. If [Calibrate](https://www.nexusmods.com/games/enshrouded/mods/408) (formerly Better Spells) is installed, it will open next to it, whether they are opened at the same time or one by one.
 - A **Spells** tab and an **Arrows** tab. In each, the grimoire is on top and what’s in your backpack is listed below.
   - Click a backpack entry or drag it up to add it. **Ctrl + LMB** on a spell or arrow in the game’s inventory works too.
   - In the grimoire, click to equip, drag to reorder, RMB to take out.
@@ -88,7 +88,7 @@ Don’t run both : they change the same HUD lists. If you’re switching from 
 
 ### Requirements
 
-- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.31 or newer**. With **0.2.0-dev.31.21 or newer**, the HUD list stays in place while you switch, and the grimoire can open next to Better Spells.
+- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.31 or newer**. With **0.2.0-dev.31.21 or newer**, the HUD list stays in place while you switch, and the grimoire can open next to Calibrate.
 - In multiplayer, the server (or the host) needs Kiln and Grimoire, and so does each player who wants a grimoire.
 
 ### Installation

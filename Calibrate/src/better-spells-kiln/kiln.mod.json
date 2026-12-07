@@ -1,0 +1,13 @@
+{
+  "id": "better-spells",
+  "name": "Calibrate",
+  "version": "1.5.4",
+  "description": "Build your own balance: tweak the numbers of every spell, weapon gem and skill, and see the result in the Spell Stats window. Formerly Better Spells.",
+  "authors": [
+    "Fuzen777"
+  ],
+  "apiVersion": "0.2.17",
+  "side": "both",
+  "clients": "none",
+  "entryAssembly": "BetterSpells.dll"
+}

@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-Builds Better Spells, a Kiln mod, and installs it as a Kiln drop-in.
+Builds Calibrate (formerly Better Spells), a Kiln mod, and installs it as a Kiln drop-in.
 
 .DESCRIPTION
-Better Spells (src\better-spells-kiln, id better-spells) changes spells through Kiln's game data service while playing. Its settings are
+Calibrate (src\better-spells-kiln, id better-spells, kept from its old name) changes spells through Kiln's game data service while playing. Its settings are
 in the Kiln menu and in the kiln config better-spells.json.
 
 The script runs the tests (tests\SpellRulesTests: the steps and calculations, the settings, and every name pattern against the game data

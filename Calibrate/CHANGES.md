@@ -1,9 +1,13 @@
-# Better Spells
+# Calibrate
 
-A **Kiln mod** (`src\better-spells-kiln`, id `better-spells`, C#) with one setting per spell for duration, damage, area, casting and summons, all applied while playing. `Scripts\Build-Kiln.ps1` runs the tests (`tests\SpellRulesTests`) and builds the mod into `dist\kiln\better-spells`; with `-Install` it copies it to `<game>\kiln\mods\better-spells` (game closed). The settings are in Kiln's profile (`%LOCALAPPDATA%\Kiln\profiles\my-mods\config\better-spells.json`), so an install never touches them. Tags are `better-spells/vX.Y.Z`.
+A **Kiln mod** (`src\better-spells-kiln`, id `better-spells`, C#) that changes the numbers of spells, weapon gems and skills, all applied while playing, with a Spell Stats window. It was called **Better Spells** until 1.5.4; the id, settings file, namespace, dll and tags keep that name so settings, saved window places, Grimoire's docking and `Mods.Send` messages keep working. `Scripts\Build-Kiln.ps1` runs the tests (`tests\SpellRulesTests`) and builds the mod into `dist\kiln\better-spells`; with `-Install` it copies it to `<game>\kiln\mods\better-spells` (game closed). The settings are in Kiln's profile (`%LOCALAPPDATA%\Kiln\profiles\my-mods\config\better-spells.json`), so an install never touches them. Tags are `better-spells/vX.Y.Z`.
 
 > [!note] History
 > Up to 2.0.9 Better Spells was a Shroudforge Lua mod (called Lasting Spells until 1.0.6) that applied its settings at game start, with a companion, **Better Spells Live** (id `better-spells-live`, its own versions headed Live below, tags `better-spells-live/vX.Y.Z`), that applied some of them while playing. 3.0.0 moved every setting of both into the Kiln mod, and the two Shroudforge mods were retired. Their sources, tests, probes and build script were removed on 21 Nov 2026 and are in the repository's history under the tags `better-spells/v2.0.9` and `better-spells-live/v1.0.5`, so paths in the older entries below, such as `src\better-spells`, `tests\test_live.py` or `Scripts\Build.ps1`, name files of that history. The Kiln Proof entry below is the small mod that tested the move. The spellbook became its own mod, Grimoire, on 24 Nov 2026.
+
+## 1.5.4 (not uploaded)
+
+- **Renamed Calibrate - Build Your Own Balance** (the user's choice, 7 Dec 2026): the mod covers spells, gems, skills and a stats window, so "Better Spells" no longer fit. Changed: kiln.mod.json's name ("Calibrate") and description, the settings window's title, the Nexus page (title "Calibrate - Build Your Own Balance", "Formerly Better Spells" under it), this file and the indexes; the My Mods folder is now `Calibrate`. Kept: the id `better-spells`, so the settings file (`better-spells.json`), the key binding, the window's saved place (placement id `settings`), Grimoire's docking (`Ui.FindWindow("better-spells", "settings")`) and `Mods.Send` ids are unchanged; also the source folder `src\better-spells-kiln`, namespace `BetterSpells`, `BetterSpells.dll` and the `better-spells/vX.Y.Z` tags. No code change besides the title.
 
 ## 1.5.3 (not uploaded)
 

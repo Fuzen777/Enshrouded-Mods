@@ -4,13 +4,15 @@ nexusQuoteHeadings: all
 ---
 <div style="text-align: center">
 
-# <span style="color: #e6a050">Better Spells</span>
+# <span style="color: #e6a050">Calibrate - Build Your Own Balance</span>
+
+*Formerly Better Spells*
 
 </div>
 <div style="text-align: center">
 
 *<span style="color: #e6a050">Installed way too many mods and now the balance is a mess ?</span>*
-*<span style="color: #e6a050">Maybe Better Spells can help. Or break it even more.</span>*
+*<span style="color: #e6a050">Maybe Calibrate can help. Or break it even more.</span>*
 
 </div>
 
@@ -22,9 +24,9 @@ nexusQuoteHeadings: all
 
 ---
 
-Better Spells gives you full control over your spells, gems and even skills. The goal is to offer an easy way to tweak the numbers on all of them so they can match your game’s balance.
+Calibrate gives you full control over your spells, gems and even skills. The goal is to offer an easy way to tweak the numbers on all of them so they can match your game’s balance.
 
-One easy case is Radiant Aura : when you first get it, it feels super strong but since it scales off Intelligence, it eventually falls off to the point of irrelevance. With BS, you can change that curve so it remains useful (or OP) even at level 50.
+One easy case is Radiant Aura : when you first get it, it feels super strong but since it scales off Intelligence, it eventually falls off to the point of irrelevance. With Calibrate, you can change that curve so it remains useful (or OP) even at level 50.
 
 Simply press **F3** and explore the three tabs. Spells and Gems change live, skills usually require a quick trip to the main menu. Everything starts at its vanilla value, so you can start from a blank slate and only change what *you* want to change.
 

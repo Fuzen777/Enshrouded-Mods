@@ -10,7 +10,7 @@ using Kiln;
 namespace BetterSpells;
 
 /// <summary>
-/// Better Spells on Kiln: spells that last longer, hit harder, reach wider and summon more, one setting per spell, applied while playing
+/// Calibrate (formerly Better Spells; the id, namespace and dll keep that name) on Kiln: spells that last longer, hit harder, reach wider and summon more, one setting per spell, applied while playing
 /// to what is cast afterwards. Every value is changed through Kiln's game data service as this mod's layer over the game's own value:
 /// a setting at its neutral value gives the layer back, and unloading the mod gives back all of them.
 /// Items, templates and casts are found by name (SpellCatalog); each spell item names the template it places.
@@ -92,7 +92,7 @@ public sealed partial class BetterSpellsMod : Mod
     private const int MaxRefusalLines = 40;
     private const string WindowBindingId = "better-spells.window";
     private const string WindowDefaultKey = "F3";
-    private const string WindowTitle = "Better Spells";
+    private const string WindowTitle = "Calibrate";
     // The id Grimoire finds this window by (Ui.FindWindow("better-spells", "settings")) to dock its own to it (1.2.1).
     private const string WindowPlacementId = "settings";
     // The window's first size before the overlay's scale: it fits the longest card (Totems) under the six rows of icons, with the hint

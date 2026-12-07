@@ -7,7 +7,7 @@
 ## Subdirectories
 
 * [Auto Doors Kiln](./Auto%20Doors%20Kiln/index.md)
-* [Better Spells](./Better%20Spells/index.md)
+* [Calibrate](./Calibrate/index.md)
 * [Focus Gain](./Focus%20Gain/index.md)
 * [Grimoire](./Grimoire/index.md)
 * [Perennial Crops](./Perennial%20Crops/index.md)
