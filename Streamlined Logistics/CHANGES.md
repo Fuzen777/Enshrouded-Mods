@@ -7,6 +7,10 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` copies it to `<game>\kiln\mods\streamlined-logistics`, where Kiln loads it as a drop-in (game closed).
 
 
+## 1.3.0
+
+- **Nexus upload of 1.2.8** (asked 7 Dec 2026; the user tested up to 1.2.7, Choose Items is being tested): no code change, only kiln.mod.json's version changes. `Changelog.mdbbcode` covers 1.2.1 to 1.2.8. The Nexus page says your categories are filled with Choose Items.
+
 ## 1.2.8
 
 - **Choose Items for your own categories on the Categories tab** (the user, 6 Dec 2026: "there is no way to add items to a custom category"). 1.2.6 put Add To / Remove From in the selected item's bar, which the Items tab only draws in Grid View, so List View had no way to fill a category. Each of your categories now has a **Choose Items** button: below the list, **Items In <name>** shows every item of the linked chests, hotbars and backpack once, with a search field (every word must be in the name) and a checkbox each, the category's own items first. Ticking or unticking writes the file as before (`SetItemInOwnCategory`). Only items you have are listed. The Grid View dropdown stays.

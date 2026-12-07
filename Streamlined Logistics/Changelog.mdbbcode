@@ -1,3 +1,16 @@
+## 1.3.0
+
+```
+Skill resets - with Craft From Linked Chests on, a Flame Altar skill reset or a single skill refund can spend runes from your linked chests. Needs Kiln 0.2.0-dev.31.18 or newer.
+Show Linked Gems in Gem Forge - new setting, on by default. Loose gems in your linked chests show in the Gem Forge's Gems list for inserting, upgrading or recycling.
+Quick Deposit - Sort Inventory twice, Auto Quick Deposit and the window's button now always deposit into your linked chests, inside a base or not. Only a Quick Stack Station still uses its own base's chests first. The Quick Deposit Outside A Base setting is gone.
+Outline Through Walls - new setting, off by default. Lit chests no longer cost frame rate since the December patch: they get the game's normal outline, and the mod's own box and name still show through walls. Turn it on once Kiln fixes its through-walls outline.
+Your own categories - categories you add to chestsort_categories.json now show in the window, under the group they name or a new Custom group, and chests named after them take their items.
+Category editing - the Categories tab can add, rename and delete your own categories, and Choose Items lists the items you have with a checkbox each to put them in a category. Changes are saved to chestsort_categories.json and apply at once.
+Always Tidy - new setting, off by default. A quiet quick deposit runs a short while after you loot something (Tidy Delay, 2 s by default), however many slots are free. Items no chest takes are named once in a warning.
+Automatic deposits - no more 10 s pause between them. Items a deposit had to leave in your backpack no longer start a new one, so full chests no longer cause a loop.
+```
+
 ## 1.2.0
 
 ```

@@ -68,7 +68,7 @@ This is what all the sorting runs on : name a chest after a category (*Weapons
 - A chest named *All* takes whatever no other chest asks for.
 - A name starting with **--** keeps the mod out of that chest entirely.
 - **Auto-Name Chests** (optional) - when nothing has room for an item, the closest chest that still has its default name gets named for it.
-- The **Categories** tab shows which categories have a chest and how much room is left ; click one to light up its chests in the world. You can also create your own categories there, and fill them from the Items tab.
+- The **Categories** tab shows which categories have a chest and how much room is left ; click one to light up its chests in the world. You can also create your own categories there and pick their items with **Choose Items**.
 
 ### Quick Deposit
 
