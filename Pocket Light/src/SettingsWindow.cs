@@ -41,6 +41,8 @@ internal sealed class SettingsWindow : IDisposable
             Height = DefaultHeight,
             PlacementId = PlacementId,
             RememberPlacement = true,
+            // The world behind stays sharp: the window is for tuning the light while looking at it.
+            Backdrop = false,
         });
     }
 

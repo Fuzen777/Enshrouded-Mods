@@ -6,6 +6,11 @@ How it works: it plays the game's light-only effect (`826ea0d6-2181-4fea-8aba-34
 
 `Scripts\Build.ps1` runs the tests, builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\pocket-light`; `-Install` copies it to `<game>\kiln\mods\pocket-light`, where Kiln loads it as a drop-in (game closed).
 
+## 1.0.4
+
+- The settings window no longer blurs and dims the world behind it, so the light can be tuned while looking at it.
+- The area light's balls are the game's fog lit by each light: they float in the air, and show in foggy places. Kiln's light blocks have no way to keep a light out of the fog, and nothing found in the game's data does it either, so a request is drafted for Kiln. Until then, Area Height and Area Brightness (1.0.3) are the way to soften them: a higher, dimmer grid spreads the glow.
+
 ## 1.0.3
 
 - Area Light still showed as bright balls in 1.0.2, though it ran on Kiln's own light (kiln.log: "Area Light uses Kiln's own light effect (no glow sprite)"), which draws nothing but a point light. So the balls are the light itself: 25 lights each 3 to 4 times as bright as the character's, only 2.4 m up, either glowing in the game's fog or making bright spots on the ground under them. Not yet known which.
