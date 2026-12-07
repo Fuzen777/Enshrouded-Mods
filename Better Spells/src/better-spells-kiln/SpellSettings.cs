@@ -285,7 +285,7 @@ public sealed class SpellSettings
     public double ShroudMeteorRadiusMultiplier { get; set; } = SpellRules.DefaultRadius;
 
     [ConfigKey("shroudMeteorsPerDrop")]
-    [Comment("Shroud Meteors Per Drop. A cast drops its meteors in 5 drops; each drop places this many at once (5 per cast in the game). The cast keeps its length and pays its mana once.")]
+    [Comment("Shroud Meteors Per Drop. A cast drops its meteors in 5 drops; each drop places this many at once (5 per cast in the game). The cast keeps its length and pays its mana once. Above 5 per drop, things can become unpredictable.")]
     [Range(SpellRules.MinMeteorsPerDrop, SpellRules.MaxMeteorsPerDrop, 1)]
     public int ShroudMeteorsPerDrop { get; set; } = 1;
 
