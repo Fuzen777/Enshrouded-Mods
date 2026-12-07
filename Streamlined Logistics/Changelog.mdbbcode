@@ -1,19 +1,11 @@
-## 1.3.4
+## 1.4.0
 
 ```
-Choose Items - shows as icon grids. Click an item in the category to remove it, or one below to add it. The items to add are grouped by category, with a search field.
-```
-
-## 1.3.3
-
-```
-Choose Items - with Kiln 0.2.0-dev.32.24 or newer, your categories can take any item of the game, even ones you don't have yet. The window lists the category's items with Remove, and a searchable item picker adds new ones. Older Kiln keeps the list of items you have.
-```
-
-## 1.3.2
-
-```
+Station Auto Deposit - new setting, off by default, based on CharosDX's Station Auto Deposit mod. Every minute (Station Deposit Interval, 10 to 600 s), your production stations put the items they've finished into your linked chests, by Quick Deposit's rules. What no chest takes stays in the station, and queued ingredients are never moved.
+Craft From Station Outputs - new setting, off by default. The finished items a production station holds count for crafting and station fills in its own base, after your backpack and your chests. Never its queued ingredients.
+Choose Items - with Kiln 0.2.0-dev.32.24 or newer, the category's items show as an icon grid (click one to remove it), with every other item of the game below, grouped by category and searchable, so you can add items you don't have yet. Older Kiln keeps the list of items you have.
 Icon Size - new setting under Display in the Settings tab, 50 to 200 %. Scales the item icons and grid cells of the window. For a larger window and text overall, use Kiln's Size and Text Size (Settings > Kiln).
+Mod Icon - the mod now shows its own icon in Kiln's mod list.
 ```
 
 ## 1.3.1

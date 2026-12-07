@@ -7,6 +7,10 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` copies it to `<game>\kiln\mods\streamlined-logistics`, where Kiln loads it as a drop-in (game closed).
 
 
+## 1.4.0
+
+- **Nexus upload of 1.3.6** (asked 7 Dec 2026): no code change; the version moved and the mod icon ships. The last upload was 1.3.1 (its archive was the one in `Dist`); 1.3.2 to 1.3.4 had changelog entries but were never uploaded, so they are folded into 1.4.0 with 1.3.5 and 1.3.6. Station Auto Deposit credits CharosDX's mod (Nexus 493) in the changelog and on the Nexus page (Quick Deposit section and Credits); the page also gains Craft From Station Outputs, Choose Items from any game item (Kiln 0.2.0-dev.32.24) and Icon Size.
+
 ## 1.3.6
 
 - **Craft From Station Outputs** (the user, 7 Dec 2026, after 1.3.5's Station Auto Deposit). New setting **Craft From Station Outputs** (`craftFromStationOutputs`, off by default), in the Settings tab under Linking and on Kiln's mod page. On, every production station of the hosted world is opted in to Kiln's station output sources (`Stations.SetOutputSource`): the finished items of its current recipe count for crafting and station fills in its own base, last, after the backpack and the chests. Never its queued ingredients or an earlier recipe's leftovers, never for another base. About once a second the mod looks only at stations it has not seen yet in this world, so new stations are opted in too; Kiln keeps the opt-in with the save and gives it back while the mod is loaded (`Stations.OutputSources` starts that). Turned off, every station is opted out, whichever mod opted it in. Cost: one call per station; Kiln reads the outputs only when a craft or fill falls short, and holds a player's station +1/+10 press one step (about 17 ms) while any station lends.

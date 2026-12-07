@@ -39,7 +39,7 @@ Everything in your linked chests on the left, as one merged list, and your hotba
 - **Search** looks through every tab by default, and the words can come in any order.
 - **Grid or list view**, and **Ungroup** if you’d rather see the content chest by chest.
 - **Item details on hover** - the game’s own tooltip rows and description. The full detail (damage, perks, gems) only shows for items you’ve already looked at in the game’s own screens this session.
-- The window, its two sides and its sidebar can all be resized, and it remembers how you left it.
+- The window, its two sides and its sidebar can all be resized, and it remembers how you left it. **Icon Size** in the Settings tab makes the icons bigger or smaller.
 - The **Settings** tab holds every option, each with an explanation on hover.
 
 *<span style="color: #7a8291">The window is mouse and keyboard only. It’s too kb/m specific to work well with a controller, so I don’t plan to add controller navigation.</span>*
@@ -65,7 +65,7 @@ This is what all the sorting runs on : name a chest after a category (*Weapons
 - A chest named *All* takes whatever no other chest asks for.
 - A name starting with **--** keeps the mod out of that chest entirely.
 - **Auto-Name Chests** (optional) - when nothing has room for an item, the closest chest that still has its default name gets named for it.
-- The **Categories** tab shows which categories have a chest and how much room is left ; click one to light up its chests in the world. You can also create your own categories there and pick their items with **Choose Items**.
+- The **Categories** tab shows which categories have a chest and how much room is left ; click one to light up its chests in the world. You can also create your own categories there and pick their items with **Choose Items**, from any item of the game, even ones you don’t have yet.
 
 ### Quick Deposit
 
@@ -77,6 +77,8 @@ Empties your backpack into your linked chests, wherever you are. Your hotbars, w
 - **Auto Salvage** - set rules for Weapons, Shields, Armor and Rings : what matches gets deposited, and the rest can be salvaged as you loot it. It still reaches your inventory first, which means you keep unlocking recipes for what you loot.
 
 A report tells you what went where and what had nowhere to go ("No chest named Ores"), and the chests that received something are outlined in the world.
+
+**Station Auto Deposit** (off by default) - every minute or so, your production stations send what they’ve finished into your linked chests, by the same rules. What no chest takes stays in the station, and queued ingredients are never touched. This one comes from CharosDX’s [Station Auto Deposit](https://www.nexusmods.com/enshrouded/mods/493), sending to your linked chests instead.
 
 **Re-Sort Chests** does the same for what’s already stored : one button moves every item sitting in the wrong chest to a chest that asks for it. Items no chest asks for stay where they are.
 
@@ -93,6 +95,8 @@ The same goes for :
 - **Gems** - loose gems show up in the Gem Forge, to insert, upgrade or recycle.
 
 Your backpack and the current base’s chests are always used first, and each of these can be turned off.
+
+**Craft From Station Outputs** (off by default) goes one step further : what a production station has finished counts for crafting in its own base, after your backpack and your chests. Its queued ingredients never do.
 
 ---
 
@@ -111,7 +115,7 @@ The key can be changed in the Keys tab of Kiln’s menu (**Open Streamlined Logi
 
 ### Requirements
 
-- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.31.12 or newer**. Building from linked chests needs **0.2.0-dev.31.16**, and skill resets **0.2.0-dev.31.18**.
+- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.31.12 or newer**. Building from linked chests needs **0.2.0-dev.31.16**, skill resets **0.2.0-dev.31.18**, and picking any item of the game in Choose Items **0.2.0-dev.32.24**.
 
 ### Installation
 
@@ -139,4 +143,5 @@ To update, check with Kiln, or download the newest version and install it the sa
 
 - The Kiln team, for the loader and for adding many features the mod relies on.
 - XHL-Remote Chest, for the original idea.
+- CharosDX, for Station Auto Deposit and the idea of emptying stations into chests.
 - Quick Deposit, for the chest category file format and the deposit rules this mod follows.
