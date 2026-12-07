@@ -6,21 +6,23 @@ using Kiln;
 namespace PocketLight;
 
 /// <summary>
-/// A light that follows the player's character with nothing to equip. It plays the game's own small lantern light effect on the local
-/// player's character (Kiln attaches it, so it moves with the character), with the settings' brightness, radius and color, and by default
-/// with the effect's flame shrunk to nothing. The Toggle Light key switches it; the settings apply while playing.
+/// A light that follows the player's character with nothing to equip. It plays the game's own light-only effect (a point light, no flame) on the
+/// local player's character (Kiln attaches it, so it moves with the character), with the settings' brightness, radius, color, flicker and far fade.
+/// Area Light adds a grid of steady lights fixed to the world round the player; Dusk to Dawn switches the light by the world's clock. The Toggle
+/// Light key switches it; the settings apply while playing.
 /// Side "client": it runs in the player's game only, and other players don't see the light.
 /// </summary>
 public sealed class PocketLightMod : Mod
 {
-    // The light effect of the game's small lantern when lit (Prop_Buildings_Lantern_01_A): a flame and a point light.
-    private static readonly VfxId LanternLight = VfxId.Of(new Guid("ca49de18-616f-4b87-8c00-19efe3f027bb"));
-    // That effect's parameters, by the names the game gives them.
+    // The game's light-only effect (the one Radiance uses): a point light with no flame, whose parameters carry intensity, radius, color, flicker,
+    // shadows and how far it is seen.
+    private static readonly VfxId LightOnly = VfxId.Of(new Guid("826ea0d6-2181-4fea-8aba-3491cd40c39d"));
+    // That effect's parameters, by the names the game gives them (the two distance ones recovered from their hashes, 0x698087fc and 0x3e69575b).
     private const string RadiusParameter = "light_radius";
     private const string BrightnessParameter = "light_intensity";
     private const string ColorParameter = "light_color";
-    private const string LightOffsetParameter = "light_position_offset";
-    private const string FlameSizeParameter = "scaleMultiplier";
+    private const string FlickerParameter = "light_flicker_speed";
+    private const string FarFadeParameter = "distance_fade_far_start";
 
     private const string ToggleBindingId = "pocket-light.toggle";
     private const string ToggleDefaultKey = "K";
@@ -28,7 +30,8 @@ public sealed class PocketLightMod : Mod
     // A light that went out by itself (a respawn, a new world) is started again at most this often, changed settings restart it at most this often.
     private const long LostLightWaitMilliseconds = 1000;
     private const long ChangedSettingsWaitMilliseconds = 200;
-    private const int MaxDiagnosticLines = 12;
+    private const long ClockReadWaitMilliseconds = 1000;
+    private const int MaxDiagnosticLines = 20;
 
     private ModConfig<LightSettings>? _settings;
     private KeyBinding? _toggleKey;
@@ -43,6 +46,20 @@ public sealed class PocketLightMod : Mod
     private long _nextStartAt;
     private int _diagnosticLines;
     private bool _effectMissingLogged;
+
+    // The area light: one handle per grid spot, the spots they stand on, the height and look they were placed with.
+    private readonly VfxHandle[] _areaLights = new VfxHandle[LightRules.AreaSide * LightRules.AreaSide];
+    private GridSpot[] _areaSpots = [];
+    private double _areaY;
+    private AreaLook _areaLook;
+    private long _nextAreaAt;
+    private bool _areaPositionLogged;
+
+    // Dusk to Dawn: dark or not at the last reading of the clock (null: not read yet in this world), and that world's session.
+    private bool? _wasDark;
+    private uint _duskSession;
+    private long _nextClockReadAt;
+    private bool _clockMissingLogged;
 
     public override void OnLoad()
     {
@@ -67,6 +84,7 @@ public sealed class PocketLightMod : Mod
             _subscribed = false;
         }
         StopLight();
+        StopArea();
         _toggleKey?.Dispose();
         _toggleKey = null;
     }
@@ -96,31 +114,42 @@ public sealed class PocketLightMod : Mod
         }
 
         EntityId player = Client.LocalPlayer;
+        FollowClock(settings, player);
         if (!_lightOn || player.IsNone)
         {
             StopLight();
+            StopArea();
             return;
         }
-        LightLook look = LightRules.Look(settings.Brightness, settings.RadiusMeters, settings.Color, settings.HeightMeters, settings.ForwardMeters, settings.FlameSize);
-        bool running = !_light.IsNone && _lightOwner == player && Vfx.IsPlaying(_light);
-        if (running && look == _lightLook)
-        {
-            return;
-        }
+        LightLook look = LightRules.Look(settings.Brightness, settings.RadiusMeters, settings.Color, settings.HeightMeters, settings.ForwardMeters,
+            settings.Flicker, settings.FarFadeMeters);
         long now = Environment.TickCount64;
-        if (now < _nextStartAt)
-        {
-            return;
-        }
-        if (!Vfx.IsKnown(LanternLight))
+        if (!Vfx.IsKnown(LightOnly))
         {
             // The game's effects aren't listed until a world has run for a moment.
-            _nextStartAt = now + LostLightWaitMilliseconds;
             if (!_effectMissingLogged)
             {
                 _effectMissingLogged = true;
-                Log.Info("waiting for the game to list the lantern's light effect");
+                Log.Info("waiting for the game to list its light effect");
             }
+            return;
+        }
+        UpdateLight(player, look, now);
+        if (settings.AreaLight && look.Brightness > 0f)
+        {
+            UpdateArea(player, LightRules.Area(look), now);
+        }
+        else
+        {
+            StopArea();
+        }
+    }
+
+    private void UpdateLight(EntityId player, LightLook look, long now)
+    {
+        bool running = !_light.IsNone && _lightOwner == player && Vfx.IsPlaying(_light);
+        if ((running && look == _lightLook) || now < _nextStartAt)
+        {
             return;
         }
         bool lost = !_light.IsNone && !running;
@@ -136,16 +165,10 @@ public sealed class PocketLightMod : Mod
 
     private void StartLight(EntityId player, LightLook look)
     {
-        VfxParams parameters = new VfxParams()
-            .Set(RadiusParameter, look.RadiusMeters)
-            .Set(BrightnessParameter, look.Brightness)
-            .Set(ColorParameter, new Color(look.Red, look.Green, look.Blue))
-            // The light exactly where the settings put it: the lantern's own light sits 15 cm above its flame.
-            .Set(LightOffsetParameter, Vector3.Zero)
-            .Set(FlameSizeParameter, look.FlameSize);
+        VfxParams parameters = LightParameters(look.Brightness, look.RadiusMeters, look.Red, look.Green, look.Blue, look.Flicker, look.FarFadeMeters);
         // The character's own axes: y up, z the way it faces.
         var position = new Offset(new Vector3(0f, look.HeightMeters, look.ForwardMeters));
-        _light = Vfx.PlayOn(LanternLight, player, Slot.Root, position, parameters);
+        _light = Vfx.PlayOn(LightOnly, player, Slot.Root, position, parameters);
         _lightOwner = player;
         _lightLook = look;
         if (_light.IsNone)
@@ -153,7 +176,17 @@ public sealed class PocketLightMod : Mod
             Note("Kiln did not start the light");
             return;
         }
-        Note($"light on character {player.Value}: brightness {look.Brightness:0.#}, radius {look.RadiusMeters:0.#} m, color #{look.Red:x2}{look.Green:x2}{look.Blue:x2}, {look.HeightMeters:0.##} m up and {look.ForwardMeters:0.##} m forward, flame size {look.FlameSize:0.##}");
+        Note($"light on character {player.Value}: brightness {look.Brightness:0.#}, radius {look.RadiusMeters:0.#} m, color #{look.Red:x2}{look.Green:x2}{look.Blue:x2}, {look.HeightMeters:0.##} m up and {look.ForwardMeters:0.##} m forward, flicker {look.Flicker:0.##}, far fade {look.FarFadeMeters:0} m");
+    }
+
+    private static VfxParams LightParameters(float brightness, float radiusMeters, byte red, byte green, byte blue, float flicker, float farFadeMeters)
+    {
+        return new VfxParams()
+            .Set(BrightnessParameter, brightness)
+            .Set(RadiusParameter, radiusMeters)
+            .Set(ColorParameter, new Color(red, green, blue))
+            .Set(FlickerParameter, flicker)
+            .Set(FarFadeParameter, farFadeMeters);
     }
 
     private void StopLight()
@@ -164,6 +197,166 @@ public sealed class PocketLightMod : Mod
         }
         Vfx.Stop(_light, immediate: true);
         _light = VfxHandle.None;
+    }
+
+    // The area light: 25 steady lights on the world grid round the player. They are placed again only when the player reaches another grid
+    // point or another floor: the lights whose spot is still in the grid stay, the others move to the new spots.
+    private void UpdateArea(EntityId player, AreaLook look, long now)
+    {
+        if (now < _nextAreaAt)
+        {
+            return;
+        }
+        WorldPosition? feet = PlayerPosition(player);
+        if (feet == null)
+        {
+            return;
+        }
+        GridSpot[] spots = LightRules.GridSpots(feet.Value.X, feet.Value.Z);
+        double y = feet.Value.Y + LightRules.AreaHeightMeters;
+        bool placed = _areaSpots.Length == spots.Length;
+        bool allRunning = placed;
+        for (int i = 0; placed && i < _areaLights.Length; i++)
+        {
+            allRunning &= !_areaLights[i].IsNone && Vfx.IsPlaying(_areaLights[i]);
+        }
+        bool sameFloor = Math.Abs(y - _areaY) < LightRules.AreaReplaceHeightMeters;
+        bool sameSpots = placed && spots.AsSpan().SequenceEqual(_areaSpots);
+        if (allRunning && look == _areaLook && sameFloor && sameSpots)
+        {
+            return;
+        }
+        if (allRunning && look == _areaLook && sameFloor && Vfx.MoveAvailable && MoveArea(spots))
+        {
+            _nextAreaAt = now + ChangedSettingsWaitMilliseconds;
+            return;
+        }
+        if (placed && !allRunning)
+        {
+            Note("an area light went out, placing the area light again");
+        }
+        StopArea();
+        for (int i = 0; i < spots.Length; i++)
+        {
+            _areaLights[i] = Vfx.PlayAt(LightOnly, SpotPosition(spots[i], y),
+                parameters: LightParameters(look.Brightness, look.RadiusMeters, look.Red, look.Green, look.Blue, 0f, look.FarFadeMeters),
+                lifetime: Vfx.UntilStopped);
+        }
+        _areaSpots = spots;
+        _areaY = y;
+        _areaLook = look;
+        _nextAreaAt = now + (placed && !allRunning ? LostLightWaitMilliseconds : ChangedSettingsWaitMilliseconds);
+        Note($"area light round grid point ({spots[spots.Length / 2].X * LightRules.AreaSpacingMeters:0}, {spots[spots.Length / 2].Z * LightRules.AreaSpacingMeters:0}) at {y:0.#} m: {spots.Length} lights of brightness {look.Brightness:0.#}, radius {look.RadiusMeters:0.#} m");
+    }
+
+    // Moves the lights that left the grid to its new spots, without restarting any. False when the game refused a move (the caller then places
+    // the grid again).
+    private bool MoveArea(GridSpot[] spots)
+    {
+        int[] assigned = LightRules.Reassign(_areaSpots, spots);
+        var moved = new GridSpot[spots.Length];
+        for (int i = 0; i < _areaLights.Length; i++)
+        {
+            moved[i] = spots[assigned[i]];
+            if (moved[i] == _areaSpots[i])
+            {
+                continue;
+            }
+            VfxMoveResult result = Vfx.Move(_areaLights[i], SpotPosition(moved[i], _areaY));
+            if (result is not (VfxMoveResult.Moved or VfxMoveResult.Sent))
+            {
+                Note($"the game refused to move an area light ({result}), placing the area light again");
+                return false;
+            }
+        }
+        _areaSpots = moved;
+        return true;
+    }
+
+    private static WorldPosition SpotPosition(GridSpot spot, double y)
+    {
+        return new WorldPosition(spot.X * LightRules.AreaSpacingMeters, y, spot.Z * LightRules.AreaSpacingMeters);
+    }
+
+    // The local player's feet in the client's world, or null when Kiln can't say (logged once).
+    private WorldPosition? PlayerPosition(EntityId player)
+    {
+        string? why = null;
+        try
+        {
+            if (ClientItems.ReadsAvailable)
+            {
+                return ClientItems.Position(player);
+            }
+            why = "Kiln's client reads are not available";
+        }
+        catch (Exception error) when (error is NotSupportedException or InvalidOperationException)
+        {
+            why = error.Message;
+        }
+        if (!_areaPositionLogged)
+        {
+            _areaPositionLogged = true;
+            Log.Warn($"Area Light can't find your character: {why}");
+        }
+        return null;
+    }
+
+    private void StopArea()
+    {
+        for (int i = 0; i < _areaLights.Length; i++)
+        {
+            if (!_areaLights[i].IsNone)
+            {
+                Vfx.Stop(_areaLights[i], immediate: true);
+                _areaLights[i] = VfxHandle.None;
+            }
+        }
+        _areaSpots = [];
+    }
+
+    // Dusk to Dawn: on as dusk starts, off as dawn ends, by the world's clock. It changes the light only when the clock crosses one of those two
+    // moments, and once on entering a world, so the Toggle Light key still works in between.
+    private void FollowClock(LightSettings settings, EntityId player)
+    {
+        if (!settings.DuskToDawn || player.IsNone)
+        {
+            _wasDark = null;
+            return;
+        }
+        uint session = Client.ClientWorldSession;
+        if (session != _duskSession)
+        {
+            _duskSession = session;
+            _wasDark = null;
+        }
+        long now = Environment.TickCount64;
+        if (now < _nextClockReadAt)
+        {
+            return;
+        }
+        _nextClockReadAt = now + ClockReadWaitMilliseconds;
+        if (!ClientTime.Available || !ClientTime.TryGetState(out ClientDayTime clock))
+        {
+            if (!_clockMissingLogged)
+            {
+                _clockMissingLogged = true;
+                Log.Info($"Dusk to Dawn: the world's clock can't be read yet ({ClientTime.WhyNot()}); the light is left as it is");
+            }
+            return;
+        }
+        bool dark = LightRules.IsDark(clock.Hours, clock.DayStart, clock.NightStart);
+        if (dark == _wasDark)
+        {
+            return;
+        }
+        _wasDark = dark;
+        if (dark != _lightOn)
+        {
+            _lightOn = dark;
+            Remember(_lightOn);
+            Note($"Dusk to Dawn at {clock.Clock}: {(dark ? "dusk, the light goes on" : "it is light again, the light goes off")}");
+        }
     }
 
     // Writes Light On to the settings file, so the light starts as it was left. Kiln changes settings on its own thread; if that never

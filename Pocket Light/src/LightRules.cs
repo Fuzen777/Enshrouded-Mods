@@ -4,7 +4,13 @@ using System.Globalization;
 namespace PocketLight;
 
 /// <summary>What the light looks like and where it sits: the settings' values, each inside its range.</summary>
-public readonly record struct LightLook(float Brightness, float RadiusMeters, byte Red, byte Green, byte Blue, float HeightMeters, float ForwardMeters, float FlameSize);
+public readonly record struct LightLook(float Brightness, float RadiusMeters, byte Red, byte Green, byte Blue, float HeightMeters, float ForwardMeters, float Flicker, float FarFadeMeters);
+
+/// <summary>What each light of the area grid looks like: brightness and radius on the area's own scale, steady.</summary>
+public readonly record struct AreaLook(float Brightness, float RadiusMeters, byte Red, byte Green, byte Blue, float FarFadeMeters);
+
+/// <summary>One light of the area grid, in grid steps from the world's origin (multiply by <see cref="LightRules.AreaSpacingMeters"/>).</summary>
+public readonly record struct GridSpot(long X, long Z);
 
 /// <summary>The settings' ranges and defaults, and how their values become a light. No Kiln here, so the tests run without the game.</summary>
 public static class LightRules
@@ -13,6 +19,8 @@ public static class LightRules
     public const double MinBrightness = 0.0;
     public const double MaxBrightness = 50.0;
     public const double DefaultBrightness = 10.0;
+    /// <summary>A held torch's brightness: the unit of the area light's curve.</summary>
+    public const double TorchBrightness = 15.0;
 
     public const double MinRadiusMeters = 1.0;
     public const double MaxRadiusMeters = 100.0;
@@ -30,10 +38,27 @@ public static class LightRules
     public const double MaxForwardMeters = 2.0;
     public const double DefaultForwardMeters = 0.3;
 
-    // The lantern effect's flame: 0 hides it, 2 is the size it has on the placed lantern.
-    public const double MinFlameSize = 0.0;
-    public const double MaxFlameSize = 2.0;
-    public const double DefaultFlameSize = 0.0;
+    // The light effect's flicker speed: 0 is steady; the effect ships with 3, a lively fire.
+    public const double MinFlicker = 0.0;
+    public const double MaxFlicker = 5.0;
+    public const double DefaultFlicker = 1.0;
+
+    // How far from the camera the light starts to fade out; it is gone 25 m farther. The effect ships with 50.
+    public const double MinFarFadeMeters = 10.0;
+    public const double MaxFarFadeMeters = 300.0;
+    public const double DefaultFarFadeMeters = 50.0;
+
+    // The area light: a 5 x 5 grid of steady lights 12 m apart, fixed to the world so it does not swim as the player walks, 2.4 m over the player's feet.
+    public const int AreaSide = 5;
+    public const double AreaSpacingMeters = 12.0;
+    public const double AreaHeightMeters = 2.4;
+    public const double AreaMinRadiusMeters = 12.0;
+    public const double AreaMaxRadiusMeters = 60.0;
+    /// <summary>The grid is placed again when the player's feet are this much higher or lower than when it was placed.</summary>
+    public const double AreaReplaceHeightMeters = 3.0;
+
+    /// <summary>Dusk starts this long before nightfall and dawn ends this long after daybreak, in game hours (45 game minutes).</summary>
+    public const double TwilightHours = 0.75;
 
     /// <summary>Reads "#rrggbb" or "#rgb", with or without the "#", in either case.</summary>
     public static bool TryParseColor(string? text, out byte red, out byte green, out byte blue)
@@ -63,7 +88,7 @@ public static class LightRules
     }
 
     /// <summary>The light for these settings' values. A value outside its range takes the nearest allowed one; a color that can't be read is the default color.</summary>
-    public static LightLook Look(double brightness, double radiusMeters, string? color, double heightMeters, double forwardMeters, double flameSize)
+    public static LightLook Look(double brightness, double radiusMeters, string? color, double heightMeters, double forwardMeters, double flicker, double farFadeMeters)
     {
         if (!TryParseColor(color, out byte red, out byte green, out byte blue))
         {
@@ -75,7 +100,88 @@ public static class LightRules
             red, green, blue,
             Limit(heightMeters, MinHeightMeters, MaxHeightMeters, DefaultHeightMeters),
             Limit(forwardMeters, MinForwardMeters, MaxForwardMeters, DefaultForwardMeters),
-            Limit(flameSize, MinFlameSize, MaxFlameSize, DefaultFlameSize));
+            Limit(flicker, MinFlicker, MaxFlicker, DefaultFlicker),
+            Limit(farFadeMeters, MinFarFadeMeters, MaxFarFadeMeters, DefaultFarFadeMeters));
+    }
+
+    /// <summary>
+    /// Each area light, from the character's light: brightness on a curve, 5 x (brightness / torch)² torches a light, because the game's exposure evens
+    /// out bright light (Radiance measured 45 torches a light already looking full); radius kept between 12 and 60 m; same color and far fade.
+    /// </summary>
+    public static AreaLook Area(LightLook look)
+    {
+        double torches = look.Brightness / TorchBrightness;
+        return new AreaLook(
+            (float)(5.0 * torches * torches * TorchBrightness),
+            Math.Clamp(look.RadiusMeters, (float)AreaMinRadiusMeters, (float)AreaMaxRadiusMeters),
+            look.Red, look.Green, look.Blue,
+            look.FarFadeMeters);
+    }
+
+    /// <summary>The grid line nearest to a world coordinate, in grid steps (halfway rounds away from zero).</summary>
+    public static long GridLine(double meters)
+    {
+        return (long)Math.Round(meters / AreaSpacingMeters, MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>The 25 spots of the area grid centred on the grid point nearest to the player.</summary>
+    public static GridSpot[] GridSpots(double playerX, double playerZ)
+    {
+        long centerX = GridLine(playerX);
+        long centerZ = GridLine(playerZ);
+        var spots = new GridSpot[AreaSide * AreaSide];
+        int half = AreaSide / 2;
+        for (int i = 0; i < AreaSide; i++)
+        {
+            for (int j = 0; j < AreaSide; j++)
+            {
+                spots[i * AreaSide + j] = new GridSpot(centerX + i - half, centerZ + j - half);
+            }
+        }
+        return spots;
+    }
+
+    /// <summary>
+    /// Which new spot each running light takes when the grid moves: a light whose spot is still in the grid keeps it, the others take the spots that
+    /// are new, in order. The result holds, for each running light, the index of its spot in <paramref name="newSpots"/>.
+    /// </summary>
+    public static int[] Reassign(GridSpot[] oldSpots, GridSpot[] newSpots)
+    {
+        var assigned = new int[oldSpots.Length];
+        var taken = new bool[newSpots.Length];
+        for (int i = 0; i < oldSpots.Length; i++)
+        {
+            assigned[i] = Array.IndexOf(newSpots, oldSpots[i]);
+            if (assigned[i] >= 0)
+            {
+                taken[assigned[i]] = true;
+            }
+        }
+        int next = 0;
+        for (int i = 0; i < oldSpots.Length; i++)
+        {
+            if (assigned[i] >= 0)
+            {
+                continue;
+            }
+            while (taken[next])
+            {
+                next++;
+            }
+            taken[next] = true;
+            assigned[i] = next;
+        }
+        return assigned;
+    }
+
+    /// <summary>
+    /// Dark enough for the light, by the world's clock: from dusk (45 game minutes before nightfall) to the end of dawn (45 game minutes after
+    /// daybreak). Hours, day start and night start are hours of the day, 0 to 24.
+    /// </summary>
+    public static bool IsDark(double hours, double dayStartHours, double nightStartHours)
+    {
+        double now = ((hours % 24.0) + 24.0) % 24.0;
+        return now >= nightStartHours - TwilightHours || now < dayStartHours + TwilightHours;
     }
 
     /// <summary>On or off after the toggle key was pressed this many times.</summary>

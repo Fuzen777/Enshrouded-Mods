@@ -33,8 +33,21 @@ public sealed class LightSettings
     [Range(LightRules.MinForwardMeters, LightRules.MaxForwardMeters)]
     public double ForwardMeters { get; set; } = LightRules.DefaultForwardMeters;
 
-    [ConfigKey("flameSize")]
-    [Comment("Flame Size. 0 shows no flame, only the light; 2 is the flame of a placed lantern.")]
-    [Range(LightRules.MinFlameSize, LightRules.MaxFlameSize)]
-    public double FlameSize { get; set; } = LightRules.DefaultFlameSize;
+    [ConfigKey("flicker")]
+    [Comment("Flicker. 0 is a steady light; the game's own fires flicker at 3.")]
+    [Range(LightRules.MinFlicker, LightRules.MaxFlicker)]
+    public double Flicker { get; set; } = LightRules.DefaultFlicker;
+
+    [ConfigKey("farFadeMeters")]
+    [Comment("Far Fade (m). How far from the camera the light starts to fade out; it is gone 25 m farther. The game's own lights use 50.")]
+    [Range(LightRules.MinFarFadeMeters, LightRules.MaxFarFadeMeters)]
+    public double FarFadeMeters { get; set; } = LightRules.DefaultFarFadeMeters;
+
+    [ConfigKey("areaLight")]
+    [Comment("Area Light. Also lights the ground all round: 25 steady lights 12 m apart, fixed to the world, in the light's color, brightness and radius (12 to 60 m).")]
+    public bool AreaLight { get; set; } = false;
+
+    [ConfigKey("duskToDawn")]
+    [Comment("Dusk to Dawn. Switches the light on at dusk and off once it is light again, by the world's clock; the Toggle Light key still works in between.")]
+    public bool DuskToDawn { get; set; } = false;
 }

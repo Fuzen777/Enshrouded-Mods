@@ -2,9 +2,30 @@
 
 A Kiln mod (id `pocket-light`, C#, `src\`, side "client") that puts a light on your character with nothing to equip. Made after Hands-Free Lantern (Nexus 235) had to be disabled: its startup step and the content mod of Elixir Well Infestations both rewrite the game's English texts, and ShroudForge's startup pass fails when two mods do that. Pocket Light takes no part in that pass, adds no item and writes nothing to saves.
 
-How it works: it plays the game's own small lantern light effect (`ca49de18-616f-4b87-8c00-19efe3f027bb`, the lit `Prop_Buildings_Lantern_01_A`, the effect Hands-Free Lantern hangs on the belt) on the local player's character through Kiln's `Vfx.PlayOn`, which attaches it so it moves with the character. The effect's own parameters carry the settings: `light_radius`, `light_intensity`, `light_color`, `light_position_offset` (set to zero) and `scaleMultiplier` (the flame's size).
+How it works: it plays the game's light-only effect (`826ea0d6-2181-4fea-8aba-3491cd40c39d`, a point light with no flame, the effect the Radiance mod uses) on the local player's character through Kiln's `Vfx.PlayOn`, which attaches it so it moves with the character. The effect's own parameters carry the settings: `light_intensity`, `light_radius`, `light_color`, `light_flicker_speed` and `distance_fade_far_start` (Far Fade; the name was recovered from its hash `0x698087fc`, its partner `distance_fade_far_distance` is `0x3e69575b`). Area Light plays the same effect at 25 world positions (`Vfx.PlayAt`, moved with `Vfx.Move`), found from the character's position in the client's world (`ClientItems.Position`); Dusk to Dawn reads the client's clock (`ClientTime`). 1.0.0 used the lit small lantern's effect (`ca49de18-616f-4b87-8c00-19efe3f027bb`) with its flame shrunk.
 
 `Scripts\Build.ps1` runs the tests, builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\pocket-light`; `-Install` copies it to `<game>\kiln\mods\pocket-light`, where Kiln loads it as a drop-in (game closed).
+
+## 1.0.1
+
+- The light is now the game's light-only effect: no flame at all, so Flame Size is gone.
+- New settings, all applied while playing:
+
+  | Setting | Range | Default | Notes |
+  | --- | --- | --- | --- |
+  | Flicker | 0 to 5 | 1 | 0 is steady; the effect ships with 3 |
+  | Far Fade (m) | 10 to 300 | 50 | How far from the camera the light starts to fade; it is gone 25 m farther |
+  | Area Light | on / off | off | 25 steady lights 12 m apart round you, on the world's 12 m grid so they don't swim, 2.4 m over your feet; each in the light's color, radius kept between 12 and 60 m, brightness 5 × (Brightness / 15)² torches |
+  | Dusk to Dawn | on / off | off | On at dusk (45 game minutes before nightfall), off at the end of dawn (45 after daybreak), and once on entering a world; K still works in between |
+
+- The area light moves only when you reach another grid point (the lights still in the grid stay, the others move to the new spots, without restarting) or when you are 3 m higher or lower than where it was placed.
+- Shadows were not added: the effect's `light_shadows_enabled` is a bool, and Kiln's effect parameters take only floats, vectors, colors and integers (a parameter of another type is ignored by the game).
+- `tests\LightRulesTests` also checks the area light's grid, its brightness curve and radius, the reassignment of lights when the grid moves, and the dusk and dawn hours.
+
+> [!note]
+> Not yet checked in game. To check in `kiln\logs\kiln.log`: `[mod:pocket-light] loaded 1.0.1`, then `light on character …: …, flicker 1, far fade 50 m`. With Area Light on: `area light round grid point (…) at … m: 25 lights …`; "the game refused to move an area light" or "an area light went out" repeated means the grid is being placed again. With Dusk to Dawn on: `Dusk to Dawn at HH:mm: dusk, the light goes on`, or "the world's clock can't be read yet (…)".
+>
+> Not known until tried: whether the light-only effect lights as brightly as the lantern did at the same Brightness, and whether Flicker and Far Fade take effect.
 
 ## 1.0.0
 

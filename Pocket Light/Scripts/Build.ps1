@@ -3,9 +3,9 @@
 Builds Pocket Light, a Kiln mod, and installs it as a Kiln drop-in.
 
 .DESCRIPTION
-Pocket Light puts a light on the player's character with nothing to equip: it plays the game's small lantern light effect on the
-character through Kiln, and a key (K by default) switches it. Brightness, radius, color, position and flame size are settings
-(kiln config pocket-light-client.json), applied while playing.
+Pocket Light puts a light on the player's character with nothing to equip: it plays the game's light-only effect on the character
+through Kiln, and a key (K by default) switches it. Brightness, radius, color, position, flicker, far fade, an area light and Dusk to
+Dawn are settings (kiln config pocket-light-client.json), applied while playing.
 
 The script runs the light rule tests (tests\LightRulesTests), builds src\ against Kiln's assemblies in <game>\kiln\host, and puts the
 mod folder in dist\pocket-light (kiln.mod.json, PocketLight.dll and its pdb).
