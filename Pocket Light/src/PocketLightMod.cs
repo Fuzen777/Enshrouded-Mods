@@ -176,7 +176,7 @@ public sealed class PocketLightMod : Mod
         UpdateLight(player, look, now);
         if (settings.AreaLight && look.Brightness > 0f)
         {
-            UpdateArea(player, LightRules.Area(look), now);
+            UpdateArea(player, LightRules.Area(look, settings.AreaHeightMeters, settings.AreaBrightness), now);
         }
         else
         {
@@ -252,7 +252,7 @@ public sealed class PocketLightMod : Mod
             return;
         }
         GridSpot[] spots = LightRules.GridSpots(feet.Value.X, feet.Value.Z);
-        double y = feet.Value.Y + LightRules.AreaHeightMeters;
+        double y = feet.Value.Y + look.HeightMeters;
         bool placed = _areaSpots.Length == spots.Length;
         bool allRunning = placed;
         for (int i = 0; placed && i < _areaLights.Length; i++)

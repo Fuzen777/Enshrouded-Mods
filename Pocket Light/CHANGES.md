@@ -6,6 +6,22 @@ How it works: it plays the game's light-only effect (`826ea0d6-2181-4fea-8aba-34
 
 `Scripts\Build.ps1` runs the tests, builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\pocket-light`; `-Install` copies it to `<game>\kiln\mods\pocket-light`, where Kiln loads it as a drop-in (game closed).
 
+## 1.0.3
+
+- Area Light still showed as bright balls in 1.0.2, though it ran on Kiln's own light (kiln.log: "Area Light uses Kiln's own light effect (no glow sprite)"), which draws nothing but a point light. So the balls are the light itself: 25 lights each 3 to 4 times as bright as the character's, only 2.4 m up, either glowing in the game's fog or making bright spots on the ground under them. Not yet known which.
+- Two new settings, in the window and in Kiln's settings, to tune it live:
+
+  | Setting | Range | Default | Notes |
+  | --- | --- | --- | --- |
+  | Area Height | 1 to 12 m, steps of 0.5 | 6 m | How high above your feet the grid sits; 1.0.2 used 2.4 m |
+  | Area Brightness | 0 to 300%, steps of 5 | 50% | A share of the brightness the curve gives each light; 1.0.2 was 100% |
+
+- The area light's radius is now at least 24 m (12 m before), so neighbouring lights 12 m apart overlap and blend.
+- `tests\LightRulesTests` checks the two settings, their ranges and steps, and the new radius floor.
+
+> [!note]
+> Not yet checked in game. If the balls float in the air, they are fog lit by each light: a higher, dimmer grid should spread them out. If they are bright spots on the ground, a higher grid with a wider radius should even them.
+
 ## 1.0.2
 
 - A settings window, **Shift+F5** (Open Settings in the Kiln menu's Keys tab, or the Open Settings Window button on the mod's page): every setting in four sections (Light, Color, Position, Extras), in Kiln's game-look widgets. Changes go through the mod's config, so the Kiln menu, the file and the light follow at once; a slider drag is saved when it ends. Escape closes it, and Kiln remembers where it was and its size.

@@ -7,7 +7,7 @@ namespace PocketLight;
 public readonly record struct LightLook(float Brightness, float RadiusMeters, byte Red, byte Green, byte Blue, float HeightMeters, float ForwardMeters, float Flicker, float FarFadeMeters);
 
 /// <summary>What each light of the area grid looks like: brightness and radius on the area's own scale, steady.</summary>
-public readonly record struct AreaLook(float Brightness, float RadiusMeters, byte Red, byte Green, byte Blue, float FarFadeMeters);
+public readonly record struct AreaLook(float Brightness, float RadiusMeters, byte Red, byte Green, byte Blue, float FarFadeMeters, float HeightMeters);
 
 /// <summary>A color the settings window offers as a swatch.</summary>
 public readonly record struct ColorPreset(string Name, string Hex);
@@ -57,11 +57,20 @@ public static class LightRules
     public const double DefaultFarFadeMeters = 50.0;
     public const double FarFadeStepMeters = 5.0;
 
-    // The area light: a 5 x 5 grid of steady lights 12 m apart, fixed to the world so it does not swim as the player walks, 2.4 m over the player's feet.
+    // The area light: a 5 x 5 grid of steady lights 12 m apart, fixed to the world so it does not swim as the player walks. Since 1.0.3 it sits higher
+    // (Area Height, 6 m over the player's feet by default, 2.4 m before), is dimmer (Area Brightness, 50% by default) and reaches at least 24 m, so
+    // the lights blend into one soft light instead of showing as separate bright balls.
     public const int AreaSide = 5;
     public const double AreaSpacingMeters = 12.0;
-    public const double AreaHeightMeters = 2.4;
-    public const double AreaMinRadiusMeters = 12.0;
+    public const double MinAreaHeightMeters = 1.0;
+    public const double MaxAreaHeightMeters = 12.0;
+    public const double DefaultAreaHeightMeters = 6.0;
+    public const double AreaHeightStepMeters = 0.5;
+    public const double MinAreaBrightnessPercent = 0.0;
+    public const double MaxAreaBrightnessPercent = 300.0;
+    public const double DefaultAreaBrightnessPercent = 50.0;
+    public const double AreaBrightnessStepPercent = 5.0;
+    public const double AreaMinRadiusMeters = 24.0;
     public const double AreaMaxRadiusMeters = 60.0;
     /// <summary>The grid is placed again when the player's feet are this much higher or lower than when it was placed.</summary>
     public const double AreaReplaceHeightMeters = 3.0;
@@ -79,6 +88,8 @@ public static class LightRules
     public const string FlickerKey = "flicker";
     public const string FarFadeKey = "farFadeMeters";
     public const string AreaLightKey = "areaLight";
+    public const string AreaHeightKey = "areaHeightMeters";
+    public const string AreaBrightnessKey = "areaBrightness";
     public const string DuskToDawnKey = "duskToDawn";
 
     /// <summary>The settings window's swatches: the lantern's orange, then Radiance's nine colors.</summary>
@@ -178,16 +189,19 @@ public static class LightRules
 
     /// <summary>
     /// Each area light, from the character's light: brightness on a curve, 5 x (brightness / torch)² torches a light, because the game's exposure evens
-    /// out bright light (Radiance measured 45 torches a light already looking full); radius kept between 12 and 60 m; same color and far fade.
+    /// out bright light (Radiance measured 45 torches a light already looking full), times Area Brightness; radius kept between 24 and 60 m; same color
+    /// and far fade; Area Height over the player's feet. A value outside its range takes the nearest allowed one.
     /// </summary>
-    public static AreaLook Area(LightLook look)
+    public static AreaLook Area(LightLook look, double areaHeightMeters, double areaBrightnessPercent)
     {
         double torches = look.Brightness / TorchBrightness;
+        double share = Limit(areaBrightnessPercent, MinAreaBrightnessPercent, MaxAreaBrightnessPercent, DefaultAreaBrightnessPercent) / 100.0;
         return new AreaLook(
-            (float)(5.0 * torches * torches * TorchBrightness),
+            (float)(5.0 * torches * torches * TorchBrightness * share),
             Math.Clamp(look.RadiusMeters, (float)AreaMinRadiusMeters, (float)AreaMaxRadiusMeters),
             look.Red, look.Green, look.Blue,
-            look.FarFadeMeters);
+            look.FarFadeMeters,
+            Limit(areaHeightMeters, MinAreaHeightMeters, MaxAreaHeightMeters, DefaultAreaHeightMeters));
     }
 
     /// <summary>The grid line nearest to a world coordinate, in grid steps (halfway rounds away from zero).</summary>

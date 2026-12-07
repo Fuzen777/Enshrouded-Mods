@@ -92,6 +92,8 @@ internal sealed class SettingsWindow : IDisposable
         ui.SectionDivider("Extras");
         Toggle(ui, "Area Light", LightRules.AreaLightKey, current.AreaLight);
         ui.Tooltip("25 soft lights round you, fixed to the world");
+        Slider(ui, "Area Height", LightRules.AreaHeightKey, current.AreaHeightMeters, LightRules.MinAreaHeightMeters, LightRules.MaxAreaHeightMeters, LightRules.AreaHeightStepMeters, "%.1f m");
+        Slider(ui, "Area Brightness", LightRules.AreaBrightnessKey, current.AreaBrightness, LightRules.MinAreaBrightnessPercent, LightRules.MaxAreaBrightnessPercent, LightRules.AreaBrightnessStepPercent, "%.0f%%");
         Toggle(ui, "Dusk to Dawn", LightRules.DuskToDawnKey, current.DuskToDawn);
         ui.Tooltip("On at dusk, off once it is light again");
     }

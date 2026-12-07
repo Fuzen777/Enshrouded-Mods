@@ -45,8 +45,18 @@ public sealed class LightSettings
     public double FarFadeMeters { get; set; } = LightRules.DefaultFarFadeMeters;
 
     [ConfigKey(LightRules.AreaLightKey)]
-    [Comment("Area Light. Also lights the ground all round: 25 steady lights 12 m apart, fixed to the world, in the light's color, brightness and radius (12 to 60 m).")]
+    [Comment("Area Light. Also lights the ground all round: 25 steady lights 12 m apart, fixed to the world, in the light's color, brightness and radius (24 to 60 m).")]
     public bool AreaLight { get; set; } = false;
+
+    [ConfigKey(LightRules.AreaHeightKey)]
+    [Comment("Area Height. How high above your feet the area light's grid sits.")]
+    [Range(LightRules.MinAreaHeightMeters, LightRules.MaxAreaHeightMeters, LightRules.AreaHeightStepMeters, Unit = "m")]
+    public double AreaHeightMeters { get; set; } = LightRules.DefaultAreaHeightMeters;
+
+    [ConfigKey(LightRules.AreaBrightnessKey)]
+    [Comment("Area Brightness. The area light's brightness, as a share of what Brightness gives it.")]
+    [Range(LightRules.MinAreaBrightnessPercent, LightRules.MaxAreaBrightnessPercent, LightRules.AreaBrightnessStepPercent, Unit = "%")]
+    public double AreaBrightness { get; set; } = LightRules.DefaultAreaBrightnessPercent;
 
     [ConfigKey(LightRules.DuskToDawnKey)]
     [Comment("Dusk to Dawn. Switches the light on at dusk and off once it is light again, by the world's clock; the Toggle Light key still works in between.")]
