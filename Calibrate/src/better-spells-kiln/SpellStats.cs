@@ -25,7 +25,8 @@ public sealed partial class BetterSpellsMod
     private sealed record SpellVariant(uint Item, string Label, int Level);
 
     // What one preview gave, ready to draw: a header, the lines (label, value, tooltip) and the effects the hit puts on.
-    private sealed record StatsLine(string Label, string Value, string? Tip);
+    // Gap: Kiln's reason when it gave no number (the value is then a dash, or this mod's estimate marked with "~").
+    private sealed record StatsLine(string Label, string Value, string? Tip, string? Gap = null);
 
     private sealed record StatsResult(int Row, uint Spell, string? Message, string Staff, IReadOnlyList<StatsLine> Lines,
         IReadOnlyList<StatsLine> Effects);
@@ -217,14 +218,14 @@ public sealed partial class BetterSpellsMod
         }
         ui.Separator();
         ui.TextDisabled("On a target without armour or weakness.");
-        ui.Tooltip("Kiln's combat preview: your staff, gear, skills and effects, with this mod's settings. A dash is a number Kiln can't work out exactly; hover it for why.");
+        ui.Tooltip("Kiln's combat preview: your staff, gear, skills and effects, with this mod's settings. A dash is a number Kiln can't work out exactly, and a ~ is Calibrate's own estimate in its place; hover either for why.");
     }
 
     // Debug Mode (Settings tab): Kiln's reason for each dash, the lines with the same reason together.
     private static void DrawKilnReasons(UiDraw ui, StatsResult result)
     {
-        var reasons = result.Lines.Concat(result.Effects).Where(line => line.Value == "-" && line.Tip != null)
-            .GroupBy(line => line.Tip!, StringComparer.Ordinal).ToList();
+        var reasons = result.Lines.Concat(result.Effects).Where(line => line.Gap != null)
+            .GroupBy(line => line.Gap!, StringComparer.Ordinal).ToList();
         if (reasons.Count == 0)
         {
             return;
@@ -354,7 +355,7 @@ public sealed partial class BetterSpellsMod
         {
             return Note(row, spell, "Equip or hold a staff to see this spell's numbers with it.");
         }
-        StatsResult result = Describe(row, preview);
+        StatsResult result = WithEstimates(Describe(row, preview), preview);
         LogGaps(preview, result);
         return result;
     }
@@ -379,8 +380,8 @@ public sealed partial class BetterSpellsMod
     // Each distinct set of reasons Kiln gave for numbers it left out, once per spell item and staff, so a dash can be explained.
     private void LogGaps(SpellCombatPreview p, StatsResult result)
     {
-        var gaps = result.Lines.Concat(result.Effects).Where(line => line.Tip != null && line.Value == "-")
-            .Select(line => line.Label + ": " + line.Tip).ToList();
+        var gaps = result.Lines.Concat(result.Effects).Where(line => line.Gap != null)
+            .Select(line => line.Label + ": " + line.Gap).ToList();
         if (gaps.Count == 0)
         {
             return;
@@ -438,22 +439,97 @@ public sealed partial class BetterSpellsMod
                 value += string.Create(CultureInfo.InvariantCulture, $", {effect.DamagePerTick.Value:0} every {Seconds(effect.TickInterval.Value!.Value)}");
             }
             string tip = effect.Duration.Known ? kind + "." : $"{kind}. Duration: {effect.Duration.Why}.";
-            effects.Add(new StatsLine(effect.DisplayName, value, tip));
+            effects.Add(new StatsLine(effect.DisplayName, value, tip, effect.Duration.Known ? null : Why(effect.Duration)));
         }
         string staff = string.Create(CultureInfo.InvariantCulture, $"{p.SpellDisplayName} (Level {p.SpellLevel}) with {p.StaffDisplayName} (Level {p.StaffLevel})");
         return new StatsResult(row, p.Spell.Value, null, staff, lines, effects);
     }
 
+    // World's thread. Where Kiln gave no number for Hit, Charge Time or Fire Time, this mod's own estimate, marked "~": the hit's base
+    // damage (Kiln's own, before attributes, critical hits and resistances), and the longer of the staff's and the spell item's own
+    // Charge Time (config 0x579b2657) and cast time (0x41a7d373), with this mod's Cast Time in place but without perks, skills or
+    // effects that change them (Kiln's cast builder takes the longer one and multiplies it by the caster's modifier).
+    private static StatsResult WithEstimates(StatsResult result, SpellCombatPreview p)
+    {
+        if (result.Message != null)
+        {
+            return result;
+        }
+        double baseDamage = p.BaseHitDamage.Known ? p.BaseHitDamage.Value!.Value : p.HitDamage.Sum(part => (double)part.Damage);
+        double? charge = ItemTime(p, SpellCatalog.ChargeTimePath);
+        double? fire = ItemTime(p, SpellCatalog.CastLockPath);
+        CritStats? crit = ReadCrit(p.Actor);
+        double? critChance = crit is { } c ? Math.Clamp(c.ChanceFor(false, false, true, false), 0, 1) : null;
+        double? critFactor = crit is { } f && f.DamageMod > 0 ? f.DamageMod : null;
+        var lines = result.Lines.Select(line =>
+        {
+            if (line.Value != "-" || line.Gap == null)
+            {
+                return line;
+            }
+            return line.Label switch
+            {
+                "Hit" when baseDamage > 0 => Estimate(line, baseDamage.ToString("0", CultureInfo.InvariantCulture),
+                    "The hit's base damage (staff and spell), before your attributes, critical hits and the target."),
+                "Charge Time" when charge != null => Estimate(line, Seconds(charge.Value),
+                    "The longer of the staff's and the spell's own Charge Time, with this mod's Cast Time, before perks, skills and effects."),
+                "Crit Chance" when critChance != null => Estimate(line, critChance.Value.ToString("P0", CultureInfo.InvariantCulture),
+                    "Your character's critical chance for a magic hit, as the game has it now (gear, skills and effects; a staff's perks only while it is held)."),
+                "Critical Hit" when critFactor != null && baseDamage > 0 => Estimate(line, (baseDamage * critFactor.Value).ToString("0", CultureInfo.InvariantCulture),
+                    "The hit's base damage times your character's critical damage factor, before your attributes and the target."),
+                "Fire Time" when fire != null => Estimate(line, Seconds(fire.Value),
+                    "The longer of the staff's and the spell's own cast time, before perks, skills and effects."),
+                _ => line,
+            };
+        }).ToList();
+        return result with { Lines = lines };
+    }
+
+    private static CritStats? ReadCrit(EntityId actor)
+    {
+        try
+        {
+            return Abilities.Crit(actor);
+        }
+        catch (KilnUnavailableException)
+        {
+            return null;
+        }
+    }
+
+    private static StatsLine Estimate(StatsLine line, string value, string what) =>
+        line with { Value = "~" + value, Tip = "Calibrate's estimate: " + what + " Kiln can't work it out exactly: " + line.Gap!.Replace(KilnCantPrefix, "") };
+
+    // The longer of the staff's and the spell item's value of a time config, in seconds; null when neither has it.
+    private static double? ItemTime(SpellCombatPreview p, string path)
+    {
+        double? longest = null;
+        foreach (uint id in new[] { p.Staff.Item.Value, p.Spell.Value })
+        {
+            GameDataEntry? entry = id == 0 ? null : Content.ItemData.Get(id);
+            if (entry == null || !Has(entry, path))
+            {
+                continue;
+            }
+            double seconds = entry.Get(path).AsDouble;
+            if (seconds > 0 && double.IsFinite(seconds))
+            {
+                longest = Math.Max(longest ?? 0, seconds);
+            }
+        }
+        return longest;
+    }
+
     private static string Seconds(double value) => value.ToString("0.##", CultureInfo.InvariantCulture) + " s";
 
     private static StatsLine Value(string label, PreviewValue value, Func<double, string> format) =>
-        value.Known ? new StatsLine(label, format(value.Value!.Value), null) : new StatsLine(label, "-", Why(value));
+        value.Known ? new StatsLine(label, format(value.Value!.Value), null) : new StatsLine(label, "-", Why(value), Why(value));
 
     private static StatsLine Range(string label, PreviewValue low, PreviewValue high)
     {
         if (!low.Known)
         {
-            return new StatsLine(label, "-", Why(low));
+            return new StatsLine(label, "-", Why(low), Why(low));
         }
         string text = low.Value!.Value.ToString("0", CultureInfo.InvariantCulture);
         if (high.Known && Math.Round(high.Value!.Value) != Math.Round(low.Value.Value))
