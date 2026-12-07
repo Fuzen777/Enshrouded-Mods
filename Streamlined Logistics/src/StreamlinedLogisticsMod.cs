@@ -239,6 +239,10 @@ public sealed class StreamlinedLogisticsMod : Mod
     private long _lastSortAt;
     private int _sortActionsLogged;
     private long _stationDepositAtTick;
+    // Station Auto Deposit (since 1.3.5): when the last pass over the production stations started (Environment.TickCount64; 0: none
+    // in this world yet), and what stayed in them at the last pass, so kiln.log names it only when it changes.
+    private long _lastStationOutputsMs;
+    private string _stationOutputsStayedLogged = "";
     private int _stationsLogged;
     private bool? _otherQuickDepositRuns;
     private IDisposable? _favoriteMarks;
@@ -463,7 +467,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         if (!Client.IsHosting)
         {
             _gemOfferPlayer = default; // Kiln clears forge offers on world exit.
-            if (_snapshot != null || _linkedChests.Count > 0 || _chestKinds.Count > 0 || _keepRules.Count > 0 || _slotKeepRules.Count > 0 || _craftSources.Count > 0 || _pickups != null || _clientActions != null || _otherQuickDepositRuns != null || _favoriteMarks != null || _favoriteTints != null || _favoriteClicks != null || _chestButton != null || _depositHighlight != null)
+            if (_snapshot != null || _linkedChests.Count > 0 || _chestKinds.Count > 0 || _keepRules.Count > 0 || _slotKeepRules.Count > 0 || _craftSources.Count > 0 || _pickups != null || _clientActions != null || _otherQuickDepositRuns != null || _favoriteMarks != null || _favoriteTints != null || _favoriteClicks != null || _chestButton != null || _depositHighlight != null || _lastStationOutputsMs != 0)
             {
                 _snapshot = null;
                 _linkedChests.Clear();
@@ -484,6 +488,8 @@ public sealed class StreamlinedLogisticsMod : Mod
                 _pickupCheckPending = false;
                 _tidyWait.Clear();
                 _stationDepositAtTick = 0;
+                _lastStationOutputsMs = 0;
+                _stationOutputsStayedLogged = "";
                 _chestKindsLogged = false;
                 _layoutLogged = false;
             }
@@ -512,6 +518,7 @@ public sealed class StreamlinedLogisticsMod : Mod
                 _stationDepositAtTick = 0;
                 Post(() => QuickDeposit("Quick Stack Station", baseFirst: true));
             }
+            StationOutputsIfDue();
             SalvageLootSoon();
             SyncChestButton();
             if (_salvageQueue.Count == 0)
@@ -3113,6 +3120,10 @@ public sealed class StreamlinedLogisticsMod : Mod
             "A quick deposit follows every loot once looting has paused for the Tidy Delay, however many slots are free.\nIt waits while an inventory is open, and names once what no linked chest took. Needs Quick Deposit.");
         SettingSlider(ui, "tidyDelaySeconds", "Tidy Delay (s)", settings.TidyDelaySeconds, ChestRules.MinTidyDelaySeconds, ChestRules.MaxTidyDelaySeconds,
             "How long after the last loot Always Tidy's quick deposit runs. Each new loot restarts the wait.");
+        SettingToggle(ui, "stationAutoDeposit", "Station Auto Deposit", settings.StationAutoDeposit,
+            "Production stations put their finished items (and what is left of an earlier recipe) into your linked chests,\nby Quick Deposit's rules, every Station Deposit Interval. What no linked chest takes stays. Queued ingredients are never moved.");
+        SettingSlider(ui, "stationDepositSeconds", "Station Deposit Interval (s)", settings.StationDepositSeconds, ChestRules.MinStationDepositSeconds, ChestRules.MaxStationDepositSeconds,
+            "How often Station Auto Deposit empties the stations.");
         SettingChoice(ui, "autoNameChests", "Auto-Name Chests", settings.AutoNameChests, ChestRules.AutoNameChoices,
             "When Quick Deposit or Re-Sort finds no chest named for an item with room, the closest chest that still has its default name is named for it.\nChildren: its sub-category (Weapons). Parent: its group (Gear).");
         DrawRules(ui, salvage: false);
@@ -4410,32 +4421,9 @@ public sealed class StreamlinedLogisticsMod : Mod
                 namedChests.Add(newName);
             }
 
-            // First step: fill the stacks of this item that are not full, wherever these chests have them.
-            if (!stack.IsGear && maxStack > 0)
-            {
-                foreach (DepositCandidate candidate in ChestRules.TopUpOrder(ChestRules.BestNamed(DepositCandidates(chests, stack.Item, maxStack, itemCategories, itemSection))))
-                {
-                    int amount = Math.Min(left, candidate.PartialRoom);
-                    int moved = await DepositInto(player, stack, chestsByEntity[candidate.Entity], amount == left ? 0 : amount, itemName, received);
-                    left -= moved;
-                    deposited += moved;
-                    if (left <= 0)
-                    {
-                        break;
-                    }
-                }
-            }
-            // Second step: the rest goes to a chest named for the item's category, else to one that already holds the item.
-            if (left > 0)
-            {
-                uint placeIn = ChestRules.PlaceChest(ChestRules.BestNamed(DepositCandidates(chests, stack.Item, maxStack, itemCategories, itemSection)));
-                if (placeIn != 0)
-                {
-                    int moved = await DepositInto(player, stack, chestsByEntity[placeIn], 0, itemName, received);
-                    left -= moved;
-                    deposited += moved;
-                }
-            }
+            int movedOfStack = await DepositStack(player, stack, left, chests, chestsByEntity, maxStack, itemCategories, itemSection, itemName, received);
+            left -= movedOfStack;
+            deposited += movedOfStack;
             if (left > 0)
             {
                 kept.Add(stack.Item);
@@ -4678,9 +4666,182 @@ public sealed class StreamlinedLogisticsMod : Mod
     }
 
     /// <summary>Moves a stack, or part of it (a count of 0 is all of it), into one chest and notes what arrived. Returns how many moved.</summary>
-    private async Task<int> DepositInto(EntityId player, StackView stack, DepositChestState chest, int count, string itemName, Dictionary<uint, Dictionary<string, long>> received)
+    // A quick deposit's two steps for one stack of <holder> (the player's backpack, or a production station since 1.3.5), of which
+    // <left> are there: first the stacks of this item that are not full, wherever these chests have them, then the rest to a chest
+    // named for the item's category, else to one that already holds the item. Returns how many moved.
+    private async Task<int> DepositStack(EntityId holder, StackView stack, int left, List<DepositChestState> chests, Dictionary<uint, DepositChestState> chestsByEntity,
+        int maxStack, ulong itemCategories, int itemSection, string itemName, Dictionary<uint, Dictionary<string, long>> received)
     {
-        MoveResult result = await Items.Move(player, new SlotId(stack.Slot), chest.Entity, count);
+        int deposited = 0;
+        if (!stack.IsGear && maxStack > 0)
+        {
+            foreach (DepositCandidate candidate in ChestRules.TopUpOrder(ChestRules.BestNamed(DepositCandidates(chests, stack.Item, maxStack, itemCategories, itemSection))))
+            {
+                int amount = Math.Min(left, candidate.PartialRoom);
+                int moved = await DepositInto(holder, stack, chestsByEntity[candidate.Entity], amount == left ? 0 : amount, itemName, received);
+                left -= moved;
+                deposited += moved;
+                if (left <= 0)
+                {
+                    return deposited;
+                }
+            }
+        }
+        if (left > 0)
+        {
+            uint placeIn = ChestRules.PlaceChest(ChestRules.BestNamed(DepositCandidates(chests, stack.Item, maxStack, itemCategories, itemSection)));
+            if (placeIn != 0)
+            {
+                deposited += await DepositInto(holder, stack, chestsByEntity[placeIn], 0, itemName, received);
+            }
+        }
+        return deposited;
+    }
+
+    // ---- Station Auto Deposit (since 1.3.5, the user's ask after CharosDX's Station Auto Deposit mod): every Station Deposit
+    // Interval the production stations' finished items and an earlier recipe's leftovers go into the linked chests, by Quick
+    // Deposit's rules. Kiln's Stations service lists the stations and their output slots; each stack moves with Items.Move out of
+    // the station's own inventory, as Stations.Collect does, but with a count, so a stack can top up several chests. ----
+
+    // The hosted world's thread, every step.
+    private void StationOutputsIfDue()
+    {
+        ChestSettings? settings = _settings?.Value;
+        if (settings == null || !settings.StationAutoDeposit || _busy)
+        {
+            return;
+        }
+        long now = Environment.TickCount64;
+        long interval = Math.Clamp(settings.StationDepositSeconds, ChestRules.MinStationDepositSeconds, ChestRules.MaxStationDepositSeconds) * 1000L;
+        if (_lastStationOutputsMs == 0)
+        {
+            // A world just started (or the setting was turned on): the first pass once the world has had 15 s to load.
+            _lastStationOutputsMs = now - interval + 15_000;
+            return;
+        }
+        if (now - _lastStationOutputsMs < interval)
+        {
+            return;
+        }
+        _lastStationOutputsMs = now;
+        if (!Stations.Available || !Stations.Scanned || !Items.Available || !Items.MovesAvailable)
+        {
+            return;
+        }
+        _busy = true;
+        _ = StationOutputs();
+    }
+
+    private async Task StationOutputs()
+    {
+        try
+        {
+            LoadStateOnce();
+            LoadCategoriesIfChanged();
+            List<DepositChestState> chests = ReadLinkedDepositChests(Client.LocalPlayer);
+            if (chests.Count == 0)
+            {
+                return;
+            }
+            var chestsByEntity = new Dictionary<uint, DepositChestState>();
+            var chestPositions = new Dictionary<uint, WorldPosition>();
+            foreach (DepositChestState chest in chests)
+            {
+                chestsByEntity[chest.Entity.Value] = chest;
+                if (World.TryGetPosition(chest.Entity, out WorldPosition position))
+                {
+                    chestPositions[chest.Entity.Value] = position;
+                }
+            }
+            var received = new Dictionary<uint, Dictionary<string, long>>();
+            var stayed = new Dictionary<string, long>();
+            long deposited = 0;
+            int stations = 0;
+            foreach (EntityId station in new List<EntityId>(Stations.All()))
+            {
+                StationInfo? info = Stations.Read(station);
+                if (info == null || info.Outputs.Count + info.Leftovers.Count == 0)
+                {
+                    continue;
+                }
+                // The chests nearest the station first, among equals.
+                foreach (DepositChestState chest in chests)
+                {
+                    chest.DistanceMeters = chestPositions.TryGetValue(chest.Entity.Value, out WorldPosition position) ? position.DistanceTo(info.Position) : 0;
+                }
+                bool movedHere = false;
+                var slots = new List<InventorySlot>(info.Outputs);
+                slots.AddRange(info.Leftovers);
+                foreach (InventorySlot slot in slots)
+                {
+                    if (slot.IsEmpty)
+                    {
+                        continue;
+                    }
+                    StackView stack = ToStackView(station, slot);
+                    int left = slot.Count; // read this pass; each slot is moved from once
+                    string itemName = NameOfItem(stack.Item);
+                    int maxStack = Items.Get(new ItemId(stack.Item))?.MaxStack ?? 0;
+                    int moved = await DepositStack(station, stack, left, chests, chestsByEntity, maxStack, CategoriesOfItem(stack.Item), PlaceOf(stack.Item).Section, itemName, received);
+                    if (moved > 0)
+                    {
+                        movedHere = true;
+                        deposited += moved;
+                    }
+                    if (moved < left)
+                    {
+                        stayed[itemName] = stayed.GetValueOrDefault(itemName) + left - moved;
+                    }
+                    if (!Stations.IsStation(station))
+                    {
+                        break; // torn down meanwhile
+                    }
+                }
+                if (movedHere)
+                {
+                    stations++;
+                }
+            }
+            if (deposited > 0)
+            {
+                var lines = new List<string>();
+                foreach (DepositChestState chest in chests)
+                {
+                    if (received.TryGetValue(chest.Entity.Value, out Dictionary<string, long>? items))
+                    {
+                        lines.Add(chest.Label + ": " + DescribeItems(items));
+                    }
+                }
+                Log.Info(string.Create(CultureInfo.InvariantCulture, $"station auto deposit: {deposited} item(s) from {stations} station(s) into {received.Count} linked chest(s): {string.Join("; ", lines)}"));
+            }
+            string stayedText = stayed.Count > 0 ? DescribeItems(stayed) : "";
+            if (stayedText != _stationOutputsStayedLogged)
+            {
+                // Named once, not every pass: what stays keeps staying until a chest takes it.
+                _stationOutputsStayedLogged = stayedText;
+                if (stayedText.Length > 0)
+                {
+                    Log.Info($"station auto deposit: stayed in the stations (no linked chest named for them or holding them, or no room): {stayedText}");
+                }
+            }
+        }
+        catch (KilnUnavailableException)
+        {
+            // The world closed during the pass; the next world starts over.
+        }
+        catch (Exception problem)
+        {
+            Problem($"station auto deposit stopped: {problem.GetType().Name}: {problem.Message}");
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task<int> DepositInto(EntityId holder, StackView stack, DepositChestState chest, int count, string itemName, Dictionary<uint, Dictionary<string, long>> received)
+    {
+        MoveResult result = await Items.Move(holder, new SlotId(stack.Slot), chest.Entity, count);
         if (result.Done > 0)
         {
             if (!received.TryGetValue(chest.Entity.Value, out Dictionary<string, long>? items))

@@ -278,6 +278,10 @@ public static class ChestRules
     public const int MinTidyDelaySeconds = 1;
     public const int MaxTidyDelaySeconds = 10;
     public const int DefaultTidyDelaySeconds = 2;
+    // Station Auto Deposit (since 1.3.5): how often the production stations are emptied into the linked chests, in seconds.
+    public const int MinStationDepositSeconds = 10;
+    public const int MaxStationDepositSeconds = 600;
+    public const int DefaultStationDepositSeconds = 60;
     // Icon Size (since 1.3.2, a Nexus request): the item icons and grid cells of the mod's screen, in percent of their usual size.
     public const int MinIconSizePercent = 50;
     public const int MaxIconSizePercent = 200;
