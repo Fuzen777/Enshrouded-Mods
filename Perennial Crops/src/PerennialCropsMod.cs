@@ -67,7 +67,35 @@ public sealed class PerennialCropsMod : Mod
         }
 
         double? growth = settings.SyncGrowthTime ? settings.GrowthSeconds : null;
-        CropPlan plan = CropPlanner.Plan(query => Read(boot, query), growth, settings.RegrowthSeconds, settings.HideWhileRegrowing);
+        // The reason Kiln gave for the last read it could not answer: it tells a kiln-mode start (no template reads in boot) from a game change.
+        string? readFailure = null;
+        Func<string, GameRecord?> read = query =>
+        {
+            GameRecord? record = Read(boot, query, out string? reason);
+            if (record == null && reason != null)
+            {
+                readFailure = reason;
+            }
+            return record;
+        };
+        CropPlan plan;
+        try
+        {
+            plan = CropPlanner.Plan(read, growth, settings.RegrowthSeconds, settings.HideWhileRegrowing);
+        }
+        catch (InvalidOperationException e)
+        {
+            // Nothing is staged yet: load without changing any crop rather than keep the whole mod (and its settings window) out.
+            File.WriteAllText(planPath, JsonSerializer.Serialize(new PlanRecord(Copy(settings), new List<ItemRecord>(), new List<string>())));
+            string kiln = readFailure != null ? $" (Kiln: {readFailure})" : "";
+            Log.Error($"every crop stays the game's own this session: {e.Message}{kiln}");
+            if (readFailure != null && readFailure.Contains("archive generation", StringComparison.Ordinal))
+            {
+                Log.Error("this start runs ShroudForge mods in Kiln mode, where Kiln cannot read the game's templates before the game starts yet: " +
+                          "choose Kiln's bundled ShroudForge (\"Back to the default\") on the launcher's ShroudForge card, then Play, to use Perennial Crops");
+            }
+            return;
+        }
         var definitions = BootDefinitions.For(boot);
         foreach (TemplatePatch patch in plan.Patches)
         {
@@ -679,9 +707,10 @@ public sealed class PerennialCropsMod : Mod
         HideWhileRegrowing = s.HideWhileRegrowing,
     };
 
-    private static GameRecord? Read(BootContext boot, string query)
+    private static GameRecord? Read(BootContext boot, string query, out string? reason)
     {
         BootDataResult result = boot.GameData.Read(query);
+        reason = result.Ok ? null : result.Reason;
         return result.Ok && result.Data != null ? new GameRecord(result.Data.ResourceId, result.Data.Value) : null;
     }
 

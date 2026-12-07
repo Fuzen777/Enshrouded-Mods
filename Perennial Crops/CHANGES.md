@@ -66,3 +66,9 @@ The 64 planted growth roots of game build 26430625: 5 perennials, 40 one-shot cr
 ## 1.1.0
 
 - **First Nexus upload** (asked 6 Dec 2026): 1.0.4 without the probe logging (and the Kiln.Combat reference it needed). The user tested the mod in game; Hit Plants and Fell Trees were not (kiln.log shows neither ran), so by the user's choice they are labelled **(Experimental)** in the window and the config comments, and the Nexus page says so. `Changelog.mdbbcode` and `Nexus Page.mdbbcode` are new, symlinked into `Dist`.
+
+---
+
+## 1.1.1 (not uploaded)
+
+- **No boot failure when the game's data can't be read** (user report, Kiln 0.2.0-dev.32.25, game 27093864): with ShroudForge mods in Kiln mode (`kiln.json` `"shroudforge.backend": "kiln"`, opt-in), `OnBoot` reads come from kiln-eml's committed archive generation, which answers no `template:`/`item:` name (its production startup builds no named index, `ArchiveBacking::with_named_index` is only called by tests) and no `names:` list. The first read, the hazelnut donor, failed, `OnBoot` threw and Kiln kept the whole mod out (`RestartRequiredBoot ... ExcludedCallback`). A planning failure is now logged as an error with Kiln's reason (plus a line saying to switch ShroudForge back to the default when the reason names the archive generation), an empty plan is written and the mod loads with every crop the game's own. Skipping only the unreadable template would not help: every template read fails in that mode. A refused patch after planning still keeps the mod out, as before (no half-changed crops).
