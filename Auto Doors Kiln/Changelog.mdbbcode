@@ -1,3 +1,12 @@
+## 1.4.0
+
+```
+Line of Sight - new setting, on by default. A closed door only opens for a player, survivor or animal that can see it, so walls, floors and other closed doors no longer let it open from the other side. A door never shuts on someone walking through it, and the build camera opens doors as before.
+Performance - lighter on your world again, and the short stutters some bases had are gone. Shut doors with nobody near them are checked about once a second instead of all the time, and secret pieces are looked for when the world loads and then every 5 minutes (was every 30 seconds). A secret door, shelf, floor or stair you place now starts working within 5 minutes.
+Requirements - needs Kiln 0.2.0-dev.32.12 or newer.
+Mod Icon - the mod now shows its own icon in Kiln's mod list.
+```
+
 ## 1.3.0
 
 ```

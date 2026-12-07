@@ -2,6 +2,10 @@
 
 A rebuild of Auto Doors (SellTheWorldGames, closed source) as a Kiln mod, from its described behaviour, not its code. Doors are toggled by sending the game's own `ToggleInteractionEvent {guest, host, offer}` from the mod's ECS program `door_toggle` (`src\kiln.programs.json`); `interaction_toggle_new` flips `ServerToggleState` and `interaction_directional` swings the door away from the guest.
 
+## 1.4.0
+
+- **Nexus upload of 1.3.2** (asked 7 Dec 2026): no code change; the version moved and the mod icon (`mod-icon.png`) ships in the archive. `Changelog.mdbbcode` covers 1.3.1 and 1.3.2 (Line of Sight, door state through Kiln, the performance pass) and the icon. The Nexus page lists Line of Sight under Settings and asks for Kiln 0.2.0-dev.32.12.
+
 ## 1.3.2
 
 - Performance (Fuzen: frame dips; Kiln's stats showed 11-14 ms/s for the mod with 15-21 ms single-step stalls). A timing build found about 80% of the cost in reading every loaded door's state every 4 steps (about 25,000 reads per 30 s with about 55 doors), and the stalls in the secret-piece name search every 30 s (9-19 ms each).
