@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <None Include="kiln.programs.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="mod-icon.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
