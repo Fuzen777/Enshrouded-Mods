@@ -81,6 +81,8 @@ Coming from Eternal Harvest : turn it off first. Its ripe crops in your save c
 
 Every player joining your world needs Kiln and this mod. Area harvest, Hit Plants and Fell Trees only run in a world you host.
 
+If your Shroudforge mods run in Kiln mode, the mod can’t read the game’s crops, so it loads with every crop left vanilla. Switch Shroudforge back to its default to get perennial crops.
+
 *<span style="color: #7a8291">I tested it in single-player.</span>*
 
 ### Known Limitations

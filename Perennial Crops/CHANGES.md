@@ -72,3 +72,9 @@ The 64 planted growth roots of game build 26430625: 5 perennials, 40 one-shot cr
 ## 1.1.1 (not uploaded)
 
 - **No boot failure when the game's data can't be read** (user report, Kiln 0.2.0-dev.32.25, game 27093864): with ShroudForge mods in Kiln mode (`kiln.json` `"shroudforge.backend": "kiln"`, opt-in), `OnBoot` reads come from kiln-eml's committed archive generation, which answers no `template:`/`item:` name (its production startup builds no named index, `ArchiveBacking::with_named_index` is only called by tests) and no `names:` list. The first read, the hazelnut donor, failed, `OnBoot` threw and Kiln kept the whole mod out (`RestartRequiredBoot ... ExcludedCallback`). A planning failure is now logged as an error with Kiln's reason (plus a line saying to switch ShroudForge back to the default when the reason names the archive generation), an empty plan is written and the mod loads with every crop the game's own. Skipping only the unreadable template would not help: every template read fails in that mode. A refused patch after planning still keeps the mod out, as before (no half-changed crops).
+
+---
+
+## 1.2.0
+
+- **Nexus upload of 1.1.1** (asked 7 Dec 2026): no code change; the version moved and the mod icon ships. `Changelog.mdbbcode` covers 1.1.1 (no boot failure with ShroudForge in Kiln mode) and the icon; the Nexus page's Compatibility says crops stay vanilla in that mode.

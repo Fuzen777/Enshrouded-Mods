@@ -1,6 +1,13 @@
 ---
 lintDisable: [ MD041 ]
 ---
+## 1.2.0
+
+```
+Shroudforge in Kiln mode - Kiln no longer refuses to load the mod when your Shroudforge mods run in Kiln mode. In that mode the mod can't read the game's crops, so it loads with every crop left as the game's own, and kiln.log says to switch Shroudforge back to its default.
+Mod Icon - the mod now shows its own icon in Kiln's mod list.
+```
+
 ## 1.1.0
 
 ```
