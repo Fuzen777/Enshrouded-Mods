@@ -2,6 +2,14 @@
 
 A rebuild of Auto Doors (SellTheWorldGames, closed source) as a Kiln mod, from its described behaviour, not its code. Doors are toggled by sending the game's own `ToggleInteractionEvent {guest, host, offer}` from the mod's ECS program `door_toggle` (`src\kiln.programs.json`); `interaction_toggle_new` flips `ServerToggleState` and `interaction_directional` swings the door away from the guest.
 
+## 1.3.2
+
+- Performance (Fuzen: frame dips; Kiln's stats showed 11-14 ms/s for the mod with 15-21 ms single-step stalls). A timing build found about 80% of the cost in reading every loaded door's state every 4 steps (about 25,000 reads per 30 s with about 55 doors), and the stalls in the secret-piece name search every 30 s (9-19 ms each).
+- A door known to be shut, with nobody within the Close Distance + 3 m, is no longer read. Each one is still read about once a second (staggered by door) to catch hand or NPC toggles.
+- The secret-piece search runs at world load, then every 5 min instead of every 30 s.
+- Measured after (dev build, same base): 4-6 ms/s, worst step 2-6 ms, about 17,000 of about 23,000 reads skipped per 30 s; doors still open and close for players, survivors and the build camera.
+- New setting Timing Log (`timingLog`, off by default, under Debug): writes each part's time (total, calls, worst) to kiln.log every 30 s.
+
 ## 1.3.1
 
 - Needs Kiln 0.2.0-dev.32.12 or newer (mod API 0.2.40).

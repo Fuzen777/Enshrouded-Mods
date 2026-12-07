@@ -124,6 +124,10 @@ public sealed partial class AutoDoorsMod
         Toggle(ui, "Messages", s.Toasts, (x, v) => x.Toasts = v, "A message on screen when the Door Mode key changes a door's mode.");
 
         ui.Spacing();
+        ui.Separator("Debug");
+        Toggle(ui, "Timing Log", s.TimingLog, (x, v) => x.TimingLog = v, "Writes each part's time to kiln.log every 30 s.");
+
+        ui.Spacing();
         ui.Separator();
         ui.TextDisabled("Door Mode: Shift + Middle Mouse / LB + Y");
         ui.TextDisabled("Settings: Shift + F7");
@@ -138,6 +142,7 @@ public sealed partial class AutoDoorsMod
                 x.OpenForPlayers = d.OpenForPlayers; x.OpenForSurvivors = d.OpenForSurvivors; x.OpenForBuildCamera = d.OpenForBuildCamera;
                 x.OpenForAnimals = d.OpenForAnimals; x.LineOfSight = d.LineOfSight; x.CloseDoorsOpenedByHand = d.CloseDoorsOpenedByHand;
                 x.RespectHandToggles = d.RespectHandToggles; x.DoorLabel = d.DoorLabel; x.Toasts = d.Toasts;
+                x.TimingLog = d.TimingLog;
             });
         }
         ui.Tooltip("Every setting back to its default, except on/off. Door modes are kept.");

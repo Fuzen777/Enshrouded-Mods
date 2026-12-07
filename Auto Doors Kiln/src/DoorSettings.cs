@@ -76,6 +76,10 @@ public sealed class DoorSettings
     [Comment("Messages. Show a message on screen when the Door Mode key changes a door's mode.")]
     public bool Toasts { get; set; } = true;
 
+    [ConfigKey("timingLog")]
+    [Comment("Timing Log. Writes each part's time to kiln.log every 30 s.")]
+    public bool TimingLog { get; set; } = false;
+
     /// <summary>A copy, for the settings window to show while a change is on its way to the tick thread.</summary>
     public DoorSettings Clone() => (DoorSettings)MemberwiseClone();
 }

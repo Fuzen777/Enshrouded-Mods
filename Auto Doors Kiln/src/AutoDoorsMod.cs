@@ -31,11 +31,13 @@ public sealed partial class AutoDoorsMod : Mod
     private const int EvaluateEverySteps = 4;      // the world runs 60 steps a second
     // Every door, creature and secret-piece search below is a pass over the world's whole entity table (Kiln has no
     // spatial index), so they run rarely (1.0.2, Fuzen's FPS check: 30 creature passes a second took ~17% of the world's
-    // thread). Doors every 5 s (every 1 s while none is known), secret pieces every 30 s, creatures every 0.5 s and only
+    // thread). Doors every 5 s (every 1 s while none is known), secret pieces every 5 min, creatures every 0.5 s and only
     // while a player is near a door they could open; between creature searches the ones found are followed by position.
     private const int RescanEverySteps = 300;
     private const int RescanEmptyEverySteps = 60;
-    private const int SecretScanEverySteps = 1800;
+    private const int SecretScanEverySteps = 18000;   // 5 min (1.3.2: the name search stalled a step 10-19 ms every 30 s); the first scan at world load stays
+    private const double CullMargin = 3.0;              // metres beyond the close distance within which a shut door is still read
+    private const ulong FarRecheckEvaluations = 15;     // a culled door is still re-read every 15 evaluations (1 s)
     private const int CreatureSearchEverySteps = 30;
     private const int CheckAfterSteps = 15;      // 0.25 s; a toggle moved the door within 3 steps in probe 4
     private const int AcceptWaitSteps = 10;
@@ -276,8 +278,10 @@ public sealed partial class AutoDoorsMod : Mod
     private void Rescan()
     {
         _lastScan = _step;
+        long tq0 = Stopwatch.GetTimestamp();
         _doorSet ??= World.Query("DirectionalInteraction", "ServerToggleState", "InteractionOfferRuntime");
         _doorSet.Refresh();
+        Timed("rescan.query", tq0);
         var seen = new HashSet<uint>();
         var bases = Build.Bases.Where(b => !b.Abandoned).ToList();
         foreach (var id in _doorSet.Entities)
@@ -305,7 +309,7 @@ public sealed partial class AutoDoorsMod : Mod
         }
         // Secret pieces (Base_Secret_Door, _Shelf, _Floor, ...): toggles without a front and a back, found by template name.
         // (A query for InteractionToggle + ServerToggleState + InteractionOfferRuntime finds none of them.)
-        // The name search lists every entity of the world, whatever its centre and radius, so it runs every 30 s (and only
+        // The name search lists every entity of the world, whatever its centre and radius, so it runs every 5 min (and only
         // with a base); in between, the pieces found before are kept while they exist. Only pieces inside a base are kept:
         // the mod never moves one outside a base.
         IEnumerable<EntityId> named;
@@ -313,6 +317,7 @@ public sealed partial class AutoDoorsMod : Mod
         {
             _lastSecretScan = _step;
             _secretsScanned = true;
+            long tf0 = Stopwatch.GetTimestamp();
             try { named = Spawn.FindByName("Secret", null, 1e9, 2000).ToList(); }
             catch (Exception ex)
             {
@@ -320,6 +325,7 @@ public sealed partial class AutoDoorsMod : Mod
                 _secretFindFailed = true;
                 named = Array.Empty<EntityId>();
             }
+            Timed("rescan.secretFind", tf0);
         }
         else
         {
@@ -412,8 +418,10 @@ public sealed partial class AutoDoorsMod : Mod
         bool seen;
         try
         {
+            long ts0 = Stopwatch.GetTimestamp();
             var r = Queries.VoxelLineOfSight(new EntityId(t.Entity), d.Id,
                 new VoxelSightOptions { SeeDoors = true, ToOffset = new WorldPosition(toward.X, 1.5 + toward.Y, toward.Z) });
+            Timed("sight", ts0);
             if (!r.Ok)
             {
                 if (_sightUnknownLogs++ < 10) Log.Info($"auto doors: line of sight to door {d.Id.Value} not known ({r.Reason}); it opens as without the check");
@@ -456,6 +464,7 @@ public sealed partial class AutoDoorsMod : Mod
 
     private List<Trigger> Triggers(DoorSettings s)
     {
+        long tp0 = Stopwatch.GetTimestamp();
         var list = new List<Trigger>();
         var players = Players.All.ToList();
         for (int i = 0; i < players.Count; i++)
@@ -464,7 +473,10 @@ public sealed partial class AutoDoorsMod : Mod
             if (s.OpenForPlayers && p.Position is { } at) list.Add(new Trigger(at, p.Entity.Value, Who.Player));
             if (s.OpenForBuildCamera && BuildCamera(p, i == 0) is { } cam) list.Add(new Trigger(cam, p.Entity.Value, Who.Camera));
         }
+        Timed("triggers.players", tp0);
+        long tc0 = Stopwatch.GetTimestamp();
         SearchCreatures(s, players);
+        Timed("triggers.creatures", tc0);
         foreach (var (id, who) in _creatures)
             if (World.Position(id) is { } cp) list.Add(new Trigger(cp, id.Value, who));
         return list;
@@ -601,6 +613,12 @@ public sealed partial class AutoDoorsMod : Mod
     private static double DoorHeight(string? template) =>
         template != null && DoorHeights.TryGetValue(template, out double h) ? h : 0;
 
+    private static bool AnyNear(DoorState d, List<Trigger> triggers, double reach)
+    {
+        foreach (var t in triggers) if (Ground(t.At, d.At) <= reach) return true;
+        return false;
+    }
+
     // The trigger nearest to the door within reach, or null.
     private static Trigger? Within(DoorState d, List<Trigger> triggers, DoorMode mode, double reach, double height)
     {
@@ -632,6 +650,7 @@ public sealed partial class AutoDoorsMod : Mod
     {
         _step = tick.Step;
         _lastTickAt = Now;
+        long t0 = Stopwatch.GetTimestamp();
         try
         {
             if (_program == null && (tick.Step % 25 == 0 || _step < 3)) EnsureProgram();
@@ -640,13 +659,18 @@ public sealed partial class AutoDoorsMod : Mod
             var s = S;
             if (s.Enabled != _wasEnabled) Switched(s.Enabled);
             if (tick.Step % EvaluateEverySteps != 0) return;
-            if (RescanDue) Rescan();
-            if (s.Enabled) Evaluate(s);
-            UpdateLabel(s);
+            if (RescanDue) { long t = Stopwatch.GetTimestamp(); Rescan(); Timed("rescan", t); }
+            if (s.Enabled) { long t = Stopwatch.GetTimestamp(); Evaluate(s); Timed("evaluate", t); }
+            { long t = Stopwatch.GetTimestamp(); UpdateLabel(s); Timed("label", t); }
         }
         catch (Exception ex)
         {
             Log.Warn($"auto doors: tick failed: {ex}");
+        }
+        finally
+        {
+            Timed("tick", t0);
+            ProfStep();
         }
     }
 
@@ -659,7 +683,10 @@ public sealed partial class AutoDoorsMod : Mod
 
     private void Evaluate(DoorSettings s)
     {
+        long tt0 = Stopwatch.GetTimestamp();
         var triggers = Triggers(s);
+        Timed("triggers", tt0);
+        _profTriggers = triggers.Count;
         var players = Players.All.ToList();
         FindBusyPlayers(players);
         double open = s.OpenDistance;
@@ -669,8 +696,17 @@ public sealed partial class AutoDoorsMod : Mod
 
         foreach (var d in _doors.Values)
         {
-            if (!World.Exists(d.Id)) continue;
-            bool? state = IsOpen(d.Id);
+            // 1.3.2: doors known to be shut with nobody near need no game reads; each is still re-read every
+            // FarRecheckEvaluations evaluations (staggered by id) to see hand or NPC toggles.
+            if (d.Stage == Stage.None && d.LastSeen == false && !d.HandHold
+                && (_step / EvaluateEverySteps + d.Id.Value) % FarRecheckEvaluations != 0
+                && !AnyNear(d, triggers, close + CullMargin))
+            { _profCulled++; continue; }
+            long tr0 = Stopwatch.GetTimestamp();
+            bool exists = World.Exists(d.Id);
+            bool? state = exists ? IsOpen(d.Id) : null;
+            Timed("evaluate.reads", tr0);
+            if (!exists) continue;
             if (state is not { } isOpen) continue;
 
             if (d.Stage != Stage.None)
