@@ -17,7 +17,7 @@ namespace BetterSpells;
 /// The settings window (Shift+F3, or the button on the mod's page in Kiln's menu) has a row per spell with a stepped control
 /// per setting; Kiln's own sliders on the mod's page are free and land on the nearest step.
 /// </summary>
-public sealed class BetterSpellsMod : Mod
+public sealed partial class BetterSpellsMod : Mod
 {
     // Fields of keen::ItemInfo.
     private const string PlacedTemplatePath = "equipment.placedEntity";
@@ -249,6 +249,7 @@ public sealed class BetterSpellsMod : Mod
             {
                 // Kiln remembers where the player leaves it, and Grimoire's window may dock to it (1.2.1); window.json gives its first place.
                 _window = DockableWindow(options);
+                TryMakeStatsWindow();
             }
             catch (Exception error) when (error is MissingMethodException or TypeLoadException)
             {
@@ -282,6 +283,8 @@ public sealed class BetterSpellsMod : Mod
         _windowKey = null;
         _wheelListener?.Dispose();
         _wheelListener = null;
+        _statsWindow?.Dispose();
+        _statsWindow = null;
         _window?.Dispose();
         _window = null;
     }
@@ -480,6 +483,7 @@ public sealed class BetterSpellsMod : Mod
     private void HideWindow()
     {
         _window?.Hide();
+        HideStatsWindow();
     }
 
     // The mod's own part of its page in the Kiln menu, under Kiln's generated sliders: the way to the settings window.
@@ -542,6 +546,7 @@ public sealed class BetterSpellsMod : Mod
         }
         ApplyWheelNotches();
         _hoveredThisFrame = null;
+        FollowSettingsWindow(tab == SpellsTab && spells[selected].IconItem != null, selected);
 
         // The tabs: spells, weapon gems with their own General card, and skill-tree skills.
         float tabWidth = (float)Math.Ceiling(Math.Max(ui.MeasureText("Spells").Width, Math.Max(ui.MeasureText("Gems").Width, ui.MeasureText("Skills").Width)) + 1.2f * _textHeight);
@@ -1402,6 +1407,7 @@ public sealed class BetterSpellsMod : Mod
     private void FindRowIcons()
     {
         _rowIconItems = IconItems(SpellCatalog.WindowSpells, _spellItems);
+        _rowVariants = RowVariants();
         _gemIconItems = GemIconItems();
         _hiddenGems = HiddenGems();
     }
