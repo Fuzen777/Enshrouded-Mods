@@ -6,6 +6,10 @@ How it works: it plays the game's light-only effect (`826ea0d6-2181-4fea-8aba-34
 
 `Scripts\Build.ps1` runs the tests, builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\pocket-light`; `-Install` copies it to `<game>\kiln\mods\pocket-light`, where Kiln loads it as a drop-in (game closed).
 
+## 1.1.0
+
+- **First Nexus release** (asked 7 Dec 2026): 1.0.6 with its version moved and the mod icon in the archive. New `Changelog.mdbbcode` and `Nexus Page.mdbbcode`, symlinked into `Dist`. The page's requirement (Kiln 0.2.0-dev.32.9) comes from the manifest's mod API 0.2.37.
+
 ## 1.0.6
 
 - The settings window uses Kiln's compact widgets: smaller text and rows, so more settings fit.

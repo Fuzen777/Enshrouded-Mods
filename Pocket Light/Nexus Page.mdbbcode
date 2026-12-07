@@ -1,0 +1,77 @@
+---
+bbcodeFormat: nexus
+---
+<div style="text-align: center">
+
+# <span style="color: #f7995c">Pocket Light</span>
+
+</div>
+<div style="text-align: center">
+
+*<span style="color: #f7995c">Your off-hand has better things to do.</span>*
+
+</div>
+
+<div style="text-align: center">
+
+*The source code for all my Enshrouded mods is available on [**GitHub**](https://github.com/Fuzen777/Enshrouded-Mods) (MIT)*
+
+</div>
+
+---
+
+I used [Hands-Free Lantern](https://www.nexusmods.com/enshrouded/mods/235) until it started clashing with Elixir Well Infestations : both rewrite the game’s English texts at startup, and Shroudforge doesn’t like two mods doing that. So I made my own for **Kiln**, which skips that step entirely.
+
+Pocket Light puts a light on your character, with nothing to equip. Press **K** to switch it on or off. It adds no item and writes nothing to your save, and it starts the way you left it.
+
+---
+
+## Features
+
+### Switching on Its Own
+
+All three are on by default, and **K** still works whenever you want to override them.
+
+- **Dusk to Dawn** - on at dusk, off once it’s light again, by the world’s clock.
+- **Off in Shroud** - goes off when you enter the Shroud, and back on when you leave.
+- **Off in Bases** - the same inside a Flame Altar’s area, so your base’s own lighting shows.
+
+The light only comes back on when you leave if entering is what switched it off. Turn it on by hand inside and it stays that way.
+
+### Area Light
+
+Off by default. It adds 25 lights on a 12 m grid around you, fixed to the world, so the ground is lit all around and not just where you stand. **Area Height** and **Area Brightness** set how high the grid sits and how bright it is.
+
+*<span style="color: #7a8291">In foggy places, each of those lights shows as a glowing ball in the fog. Kiln’s lights have no way to stay out of the fog yet ; until they do, a higher and dimmer grid softens it.</span>*
+
+### Settings
+
+**Shift + F5** opens the settings window, and changes apply at once. Besides the switches above, you can set the light’s **Brightness**, **Radius**, **Color** (with a few swatches), **Height**, **Forward** offset, **Flicker** and **Far Fade**. By default it is about as bright as the game’s small lantern.
+
+Both keys can be changed in the Keys tab of Kiln’s menu.
+
+---
+
+## Technical
+
+### Requirements
+
+- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.32.9 or newer**.
+
+### Installation
+
+1. Close the game.
+2. Add the archive through Kiln.
+3. Start the game and press **K** in a world.
+
+### Compatibility
+
+- The light is only in your own game : other players don’t see it, and the mod runs on your side only.
+
+---
+
+## Credits
+
+- Hands-Free Lantern, for the idea.
+- Radiance by Greeneye0, for the light effect and the color presets I borrowed.
+- The Kiln team, for the loader.
