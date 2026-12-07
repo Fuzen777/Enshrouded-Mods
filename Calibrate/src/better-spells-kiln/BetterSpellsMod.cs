@@ -73,6 +73,18 @@ public sealed partial class BetterSpellsMod : Mod
     private const int MaxShapesTried = 4;
     // Config values of a template's script: how long a zone's debuff lasts on an enemy, how far Root's zone reaches, the wait between two hits.
     private const string DebuffDurationPath = "ImpactConfiguration.configValues.0x130a0ef2";
+    // Arrows (1.6.1): the poison share of an arrow's hit, the launch speed of a bow (arrows hold 0, so their bow's applies), the flat
+    // shroud damage of a Shroud Arrow's zone (an int the zone's program passes to createDamageSetup), and a collider's gravity factor.
+    private const string PoisonSharePath = "damageSetup.distribution.poisonDamage";
+    private const string LaunchSpeedPath = "equipment.placedEntityLocalSpawnVelocity.z";
+    private const string ZoneFlatDamagePath = "ImpactConfiguration.configValues.0x72864524";
+    // The explosive arrows' crater: its range on the terraform template, its damage by hardness on the template and on the items (the
+    // items' configs reach what their arrows spawn), and the items' damage to blocks and props.
+    private const string TerraformRangePath = "ImpactConfiguration.configValues.0x5258131e";
+    private static readonly string[] TerraformDamagePaths = new[] { "ImpactConfiguration.configValues.0x928ebfe3", "impactValues.0x928ebfe3" };
+    private static readonly string[] TerrainHardness = new[] { "softDamage", "slightlyHardDamage", "moderatelyHardDamage", "hardDamage", "veryHardDamage" };
+    private static readonly string[] StructureDamagePaths = new[] { "damageSetup.distribution.woodDamage", "damageSetup.distribution.stoneDamage", "damageSetup.distribution.metalDamage" };
+    private static readonly Regex GravityFactorPath = new Regex(@"physicsSetup\.gravityFactor$", RegexOptions.CultureInvariant);
     private const string ReachPath = "ImpactConfiguration.configValues.0x6c2fad6d";
     private const string HitWaitPath = "ImpactConfiguration.configValues.0xe21b4b72";
     private const string VfxParametersPath = "VfxParametersTemplateComponent.parameters.data";
@@ -175,12 +187,18 @@ public sealed partial class BetterSpellsMod : Mod
     // The Gems tab's cards to leave out: gems the world's item list does not have (Gem of Necromancy is not obtainable in game).
     private volatile bool[] _hiddenGems = new bool[SpellCatalog.GemWindowSpells.Count];
     private volatile int _selectedGem;
-    // The window's tab: 0 Spells, 1 Gems, 2 Skills.
+    // The Arrows tab: the arrow and bow items (found with the spell items), each card's icon and the chosen card.
+    private List<GameDataEntry> _arrowItems = new List<GameDataEntry>();
+    private List<GameDataEntry> _bowItems = new List<GameDataEntry>();
+    private volatile uint[] _arrowIconItems = new uint[SpellCatalog.ArrowWindowSpells.Count];
+    private volatile int _selectedArrow;
+    // The window's tab: 0 Spells, 1 Gems, 2 Skills, 3 Settings, 4 Arrows (shown before Settings).
     private volatile int _tab;
     private const int SpellsTab = 0;
     private const int GemsTab = 1;
     private const int SkillsTab = 2;
     private const int SettingsTab = 3;
+    private const int ArrowsTab = 4;
     // The Skills tab's chosen skill, and each skill stat's game value and scaleFactor (NaN for none) by setting key, found by Apply.
     private volatile int _selectedSkill;
     private volatile Dictionary<string, (double Value, double Scale)> _skillOriginals = new Dictionary<string, (double Value, double Scale)>();
@@ -528,7 +546,7 @@ public sealed partial class BetterSpellsMod : Mod
         float labelWidth = 0f;
         int longestCard = 0;
         // Both tabs are measured, so the window keeps its size from one tab to the other.
-        foreach (WindowSection section in SpellCatalog.WindowSections.Concat(SpellCatalog.GemSections).Concat(SpellCatalog.SkillSections))
+        foreach (WindowSection section in SpellCatalog.WindowSections.Concat(SpellCatalog.GemSections).Concat(SpellCatalog.SkillSections).Concat(SpellCatalog.ArrowSections))
         {
             sectionWidth = Math.Max(sectionWidth, ui.MeasureText(section.Name).Width);
             foreach (WindowSpell spell in section.Spells)
@@ -545,11 +563,12 @@ public sealed partial class BetterSpellsMod : Mod
         int tab = _tab;
         bool gemsTab = tab == GemsTab;
         bool skillsTab = tab == SkillsTab;
-        IReadOnlyList<WindowSection> sections = gemsTab ? SpellCatalog.GemSections : skillsTab ? SpellCatalog.SkillSections : SpellCatalog.WindowSections;
-        IReadOnlyList<WindowSpell> spells = gemsTab ? SpellCatalog.GemWindowSpells : skillsTab ? SpellCatalog.SkillWindowSpells : SpellCatalog.WindowSpells;
-        uint[] rowIconItems = gemsTab ? _gemIconItems : skillsTab ? Array.Empty<uint>() : _rowIconItems;
+        bool arrowsTab = tab == ArrowsTab;
+        IReadOnlyList<WindowSection> sections = gemsTab ? SpellCatalog.GemSections : skillsTab ? SpellCatalog.SkillSections : arrowsTab ? SpellCatalog.ArrowSections : SpellCatalog.WindowSections;
+        IReadOnlyList<WindowSpell> spells = gemsTab ? SpellCatalog.GemWindowSpells : skillsTab ? SpellCatalog.SkillWindowSpells : arrowsTab ? SpellCatalog.ArrowWindowSpells : SpellCatalog.WindowSpells;
+        uint[] rowIconItems = gemsTab ? _gemIconItems : skillsTab ? Array.Empty<uint>() : arrowsTab ? _arrowIconItems : _rowIconItems;
         bool[] hiddenRows = gemsTab ? _hiddenGems : Array.Empty<bool>();
-        int selected = Math.Clamp(gemsTab ? _selectedGem : skillsTab ? _selectedSkill : _selectedSpell, 0, spells.Count - 1);
+        int selected = Math.Clamp(gemsTab ? _selectedGem : skillsTab ? _selectedSkill : arrowsTab ? _selectedArrow : _selectedSpell, 0, spells.Count - 1);
         if (selected < hiddenRows.Length && hiddenRows[selected])
         {
             selected = 0;
@@ -559,7 +578,7 @@ public sealed partial class BetterSpellsMod : Mod
         FollowSettingsWindow(tab == SpellsTab && spells[selected].IconItem != null, selected);
 
         // The tabs: spells, weapon gems with their own General card, and skill-tree skills.
-        float tabWidth = (float)Math.Ceiling(new[] { "Spells", "Gems", "Skills", "Settings" }.Max(name => ui.MeasureText(name).Width) + 1.2f * _textHeight);
+        float tabWidth = (float)Math.Ceiling(new[] { "Spells", "Gems", "Skills", "Arrows", "Settings" }.Max(name => ui.MeasureText(name).Width) + 1.2f * _textHeight);
         if (ModeButton(ui, "Spells##tab", tab == SpellsTab, tabWidth))
         {
             _tab = SpellsTab;
@@ -581,6 +600,13 @@ public sealed partial class BetterSpellsMod : Mod
         ui.Tooltip("Skill-tree skills and attribute nodes. A change applies after returning to the main menu and loading the world again.");
         _contentRight = Math.Max(_contentRight, ui.LastItem.MaxX);
         ui.SameLine(0f, _controlGap);
+        if (ModeButton(ui, "Arrows##tab", arrowsTab, tabWidth))
+        {
+            _tab = ArrowsTab;
+        }
+        ui.Tooltip("Arrows and bows: damage, speed, lifetime, gravity and the arrows' effects. Applies to arrows shot afterwards.");
+        _contentRight = Math.Max(_contentRight, ui.LastItem.MaxX);
+        ui.SameLine(0f, _controlGap);
         if (ModeButton(ui, "Settings##tab", tab == SettingsTab, tabWidth))
         {
             _tab = SettingsTab;
@@ -596,6 +622,8 @@ public sealed partial class BetterSpellsMod : Mod
         }
         ui.TextWrapped(skillsTab
             ? "Pick a skill or a group, scroll over a value to change it, right-click it to reset it; hold Shift for 10 steps, Ctrl for 100. Return to the main menu and load the world again to apply a change."
+            : arrowsTab
+            ? "Click a kind of arrow to see its settings, scroll over a value to change it, right-click it to reset it; hold Shift for 10 steps, Ctrl for 100. Applies to arrows shot afterwards."
             : gemsTab
             ? "Click a gem to see its settings, scroll over a value to change it, right-click it to reset it; hold Shift for 10 steps, Ctrl for 100. Switch away from the weapon and back to apply a change."
             : "Click a spell to see its settings, scroll over a value to change it, right-click it to reset it; hold Shift for 10 steps, Ctrl for 100. A dot marks a spell with a changed value.");
@@ -1071,7 +1099,7 @@ public sealed partial class BetterSpellsMod : Mod
     {
         string id = "##spell" + spellIndex.ToString(CultureInfo.InvariantCulture);
         UiImage? icon = iconItem != 0 ? Ui.ItemImage(new ItemId(iconItem)) : null;
-        string text = spell.Spell == SpellCatalog.GeneralSpell || spell.Spell == SpellCatalog.GemGeneralSpell ? SpellCatalog.GeneralButtonText : Initials(spell.Spell);
+        string text = spell.Spell == SpellCatalog.GeneralSpell || spell.Spell == SpellCatalog.GemGeneralSpell || spell.Spell == SpellCatalog.ArrowGeneralSpell ? SpellCatalog.GeneralButtonText : Initials(spell.Spell);
         bool clicked = icon != null ? ui.ImageButtonTrimmed(id, icon, size, size) : ui.Button(text + id, size, size);
         if (clicked)
         {
@@ -1082,6 +1110,10 @@ public sealed partial class BetterSpellsMod : Mod
             else if (_tab == SkillsTab)
             {
                 _selectedSkill = spellIndex;
+            }
+            else if (_tab == ArrowsTab)
+            {
+                _selectedArrow = spellIndex;
             }
             else
             {
@@ -1409,6 +1441,7 @@ public sealed partial class BetterSpellsMod : Mod
         ApplyGems();
         ApplyGemStats();
         ApplySkillStats();
+        ApplyArrows();
         Log.Info($"{_valuesInPlace} values in place ({_valuesWritten} written), {_valuesRefused} refused, in {watch.ElapsedMilliseconds} ms");
     }
 
@@ -1417,9 +1450,19 @@ public sealed partial class BetterSpellsMod : Mod
     {
         _spellItems = new List<GameDataEntry>();
         _gemItems = new List<GameDataEntry>();
+        _arrowItems = new List<GameDataEntry>();
+        _bowItems = new List<GameDataEntry>();
         foreach (GameDataEntry item in Content.ItemData)
         {
-            if (SpellCatalog.AnySpellItem.IsMatch(item.Name) || SpellCatalog.ItemSpells.Any(spell => spell.Items.IsMatch(item.Name)))
+            if (SpellCatalog.AnyArrowItem.IsMatch(item.Name))
+            {
+                _arrowItems.Add(item);
+            }
+            else if (SpellCatalog.BowItem.IsMatch(item.Name))
+            {
+                _bowItems.Add(item);
+            }
+            else if (SpellCatalog.AnySpellItem.IsMatch(item.Name) || SpellCatalog.ItemSpells.Any(spell => spell.Items.IsMatch(item.Name)))
             {
                 _spellItems.Add(item);
             }
@@ -1429,7 +1472,7 @@ public sealed partial class BetterSpellsMod : Mod
             }
         }
         FindGemItems();
-        var templatePatterns = new List<Regex> { SpellCatalog.BallTemplate };
+        var templatePatterns = new List<Regex> { SpellCatalog.BallTemplate, SpellCatalog.ArrowExplosionTemplate, SpellCatalog.ArrowShroudZoneTemplate };
         templatePatterns.AddRange(SpellCatalog.TickRateSpells.Select(spell => spell.TemplateName));
         foreach (RadiusSpell spell in SpellCatalog.RadiusSpells)
         {
@@ -1466,6 +1509,7 @@ public sealed partial class BetterSpellsMod : Mod
         _rowVariants = RowVariants();
         _gemIconItems = GemIconItems();
         _hiddenGems = HiddenGems();
+        _arrowIconItems = IconItems(SpellCatalog.ArrowWindowSpells, _arrowItems);
     }
 
     // The gem items by their catalog names. Gem of Necromancy (T5_Gem_GemOfNecromancy) was missing from the item list in game
@@ -1677,6 +1721,222 @@ public sealed partial class BetterSpellsMod : Mod
             }
             End();
         }
+    }
+
+    // Arrows (1.6.1). A hit's damage is (power of the bow + power of the arrow) x their damage kinds, a power being the item's level
+    // times its damage factor (dmgMod), so Arrow Damage and the kind's Damage multiply the arrow's factor and leave the bow's share alone.
+    // Speed is the bow's launch speed; Lifetime and Gravity are the arrows' projectile templates' (LifeTime, the colliders' gravity
+    // factor). The effects are the templates the arrows spawn: poison's debuff time on the poison projectiles, the explosions, the
+    // shroud zones and the flare's light.
+    private void ApplyArrows()
+    {
+        double allDamage = Value(SpellCatalog.ArrowDamageKey);
+        double poison = Value(SpellCatalog.PoisonArrowPoisonKey);
+        Begin($"Arrow Damage {Shown(SpellCatalog.ArrowDamageKey)}, Poison Damage {Shown(SpellCatalog.PoisonArrowPoisonKey)}: {_arrowItems.Count} arrows");
+        int ofNoKind = 0;
+        foreach (GameDataEntry item in _arrowItems)
+        {
+            ArrowFamily? family = SpellCatalog.ArrowFamilyOf(item.Name);
+            if (family == null)
+            {
+                ofNoKind++;
+            }
+            double multiplier = allDamage * (family != null && family.HasDamage ? Value(family.DamageKey) : 1);
+            if (Has(item, DamageModifierPath))
+            {
+                PutNumber(item, DamageModifierPath, game => SpellRules.Multiplied(game, multiplier));
+            }
+            if (family?.Name == "Poison Arrows" && Has(item, PoisonSharePath))
+            {
+                PutNumber(item, PoisonSharePath, game => SpellRules.Multiplied(game, poison));
+            }
+        }
+        End(ofNoKind == 0 ? null : $"{ofNoKind} of no kind (All Arrows only)");
+
+        double speed = Value(SpellCatalog.ArrowSpeedKey);
+        Begin($"Arrow Speed {Shown(SpellCatalog.ArrowSpeedKey)}: {_bowItems.Count} bows");
+        foreach (GameDataEntry launcher in _bowItems.Concat(_arrowItems))
+        {
+            // Arrows hold 0 (their bow's speed applies); one that has its own speed takes the multiplier too.
+            if (Has(launcher, LaunchSpeedPath) && Original(launcher, LaunchSpeedPath) > 0)
+            {
+                PutNumber(launcher, LaunchSpeedPath, game => SpellRules.Multiplied(game, speed));
+            }
+        }
+        End();
+
+        var projectiles = new List<GameDataEntry>();
+        var poisonProjectiles = new List<GameDataEntry>();
+        var seen = new HashSet<Guid>();
+        foreach (GameDataEntry item in _arrowItems)
+        {
+            GameDataEntry? projectile = PlacedTemplate(item);
+            if (projectile == null || !seen.Add(projectile.Guid))
+            {
+                continue;
+            }
+            projectiles.Add(projectile);
+            if (SpellCatalog.ArrowFamilyOf(item.Name)?.Name == "Poison Arrows")
+            {
+                poisonProjectiles.Add(projectile);
+            }
+        }
+        double lifetime = Value(SpellCatalog.ArrowLifetimeKey);
+        double gravity = Value(SpellCatalog.ArrowGravityKey);
+        Begin($"Arrow Lifetime {Shown(SpellCatalog.ArrowLifetimeKey)}, Gravity {Shown(SpellCatalog.ArrowGravityKey)}: {projectiles.Count} arrow projectiles");
+        int gravityFactors = 0;
+        foreach (GameDataEntry projectile in projectiles)
+        {
+            if (Has(projectile, LifetimePath))
+            {
+                PutTime(projectile, LifetimePath, game => SpellRules.Multiplied(game, lifetime));
+            }
+            foreach (string path in GravityFactorPaths(projectile))
+            {
+                gravityFactors++;
+                PutNumber(projectile, path, game => game * gravity);
+            }
+        }
+        End($"{gravityFactors} gravity factors");
+
+        double poisonDuration = Value(SpellCatalog.PoisonArrowDurationKey);
+        Begin($"Poison Arrows Poison Duration {Shown(SpellCatalog.PoisonArrowDurationKey)}: {poisonProjectiles.Count} projectiles");
+        foreach (GameDataEntry projectile in poisonProjectiles)
+        {
+            if (Has(projectile, DebuffDurationPath))
+            {
+                PutNumber(projectile, DebuffDurationPath, game => SpellRules.Multiplied(game, poisonDuration));
+            }
+        }
+        End();
+
+        double radius = Value(SpellCatalog.ExplosiveArrowRadiusKey);
+        List<GameDataEntry> explosions = Templates(SpellCatalog.ArrowExplosionTemplate);
+        Begin($"Explosive Arrows Explosion Radius {Shown(SpellCatalog.ExplosiveArrowRadiusKey)}: {explosions.Count} explosions");
+        var explosionArea = new AreaTemplates(SpellCatalog.ArrowExplosionTemplate);
+        foreach (GameDataEntry explosion in explosions)
+        {
+            ApplyArea(explosion, explosionArea, radius, false, false);
+        }
+        End();
+
+        double terrainDamage = Value(SpellCatalog.ExplosiveArrowTerrainDamageKey);
+        double terrainRadius = Value(SpellCatalog.ExplosiveArrowTerrainRadiusKey);
+        double structureDamage = Value(SpellCatalog.ExplosiveArrowStructureDamageKey);
+        GameDataEntry? crater = Content.Templates.Get(SpellCatalog.ArrowTerraformTemplate);
+        List<GameDataEntry> explosiveItems = _arrowItems.FindAll(item => SpellCatalog.ArrowFamilyOf(item.Name)?.Name == "Explosive Arrows");
+        Begin($"Explosive Arrows Terrain Damage {Shown(SpellCatalog.ExplosiveArrowTerrainDamageKey)}, Terrain Radius {Shown(SpellCatalog.ExplosiveArrowTerrainRadiusKey)}, Structure Damage {Shown(SpellCatalog.ExplosiveArrowStructureDamageKey)}: {explosiveItems.Count} arrows");
+        var craterHolders = new List<GameDataEntry>(explosiveItems);
+        if (crater == null)
+        {
+            Note($"{SpellCatalog.ArrowTerraformTemplate} is not in this world's data");
+        }
+        else
+        {
+            craterHolders.Add(crater);
+            if (Has(crater, TerraformRangePath))
+            {
+                PutNumber(crater, TerraformRangePath, game => SpellRules.Multiplied(game, terrainRadius));
+            }
+        }
+        int hardnessValues = 0;
+        foreach (GameDataEntry holder in craterHolders)
+        {
+            foreach (string configPath in TerraformDamagePaths)
+            {
+                foreach (string hardness in TerrainHardness)
+                {
+                    string path = configPath + "." + hardness;
+                    if (Has(holder, path))
+                    {
+                        hardnessValues++;
+                        PutNumber(holder, path, game => SpellRules.Multiplied(game, terrainDamage), whole: true);
+                    }
+                }
+            }
+        }
+        foreach (GameDataEntry item in explosiveItems)
+        {
+            foreach (string path in StructureDamagePaths)
+            {
+                if (Has(item, path))
+                {
+                    PutNumber(item, path, game => SpellRules.Multiplied(game, structureDamage), whole: true);
+                }
+            }
+        }
+        End($"{hardnessValues} terrain damage values");
+
+        double zoneDamage = Value(SpellCatalog.ShroudArrowZoneDamageKey);
+        double zoneDuration = Value(SpellCatalog.ShroudArrowZoneDurationKey);
+        double zoneArea = Value(SpellCatalog.ShroudArrowZoneAreaKey);
+        List<GameDataEntry> zones = Templates(SpellCatalog.ArrowShroudZoneTemplate);
+        Begin($"Shroud Arrows Zone Damage {Shown(SpellCatalog.ShroudArrowZoneDamageKey)}, Duration {Shown(SpellCatalog.ShroudArrowZoneDurationKey)}, Area {Shown(SpellCatalog.ShroudArrowZoneAreaKey)}: {zones.Count} zones");
+        var zoneTemplates = new AreaTemplates(SpellCatalog.ArrowShroudZoneTemplate);
+        foreach (GameDataEntry zone in zones)
+        {
+            if (Has(zone, ZoneFlatDamagePath))
+            {
+                PutNumber(zone, ZoneFlatDamagePath, game => Math.Max(1, SpellRules.Multiplied(game, zoneDamage)), whole: true);
+            }
+            if (Has(zone, LifetimePath))
+            {
+                PutTime(zone, LifetimePath, game => SpellRules.Multiplied(game, zoneDuration));
+            }
+            ApplyArea(zone, zoneTemplates, zoneArea, false, false);
+        }
+        End();
+
+        double flare = Value(SpellCatalog.FlareArrowDurationKey);
+        GameDataEntry? light = Content.Templates.Get(SpellCatalog.ArrowFlareTemplate);
+        Begin($"Flare Arrow Light Duration {Shown(SpellCatalog.FlareArrowDurationKey)}");
+        if (light == null || !Has(light, LifetimePath))
+        {
+            Note($"{SpellCatalog.ArrowFlareTemplate} or its LifeTime is not in this world's data");
+        }
+        else
+        {
+            PutTime(light, LifetimePath, game => SpellRules.Multiplied(game, flare));
+        }
+        End();
+    }
+
+    private string Shown(string key)
+    {
+        return SpellCatalog.Setting(key).Format(Value(key));
+    }
+
+    // Each collider's gravity factor of a template (an arrow has one collider, 2.038).
+    private List<string> GravityFactorPaths(GameDataEntry template)
+    {
+        var paths = new List<string>();
+        try
+        {
+            foreach (GameDataField field in template.Fields(ColliderComponent))
+            {
+                if (GravityFactorPath.IsMatch(field.Path))
+                {
+                    paths.Add(field.Path);
+                }
+            }
+        }
+        catch (Exception error) when (IsRefusal(error))
+        {
+            Refuse(template, ColliderComponent, error.Message);
+        }
+        if (paths.Count > 0)
+        {
+            return paths;
+        }
+        for (int colliderIndex = 0; colliderIndex < MaxCollidersTried; colliderIndex++)
+        {
+            string path = string.Create(CultureInfo.InvariantCulture, $"{ColliderComponent}.colliders[{colliderIndex}].physicsSetup.gravityFactor");
+            if (Has(template, path))
+            {
+                paths.Add(path);
+            }
+        }
+        return paths;
     }
 
     // Radius: the colliders of the templates that hold the spell's area, with what follows the area (a zone's VFX size, Root's reach, the

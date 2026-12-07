@@ -1725,4 +1725,115 @@ public sealed class SpellSettings
     [ConfigKey("skillGroupHealingOverride")]
     [Comment("Healing Group Mode. Off: At Least, each member takes the higher of its own value and the group's. On: Override, each member takes the group's value.")]
     public bool SkillGroupHealingOverride { get; set; } = false;
+
+    // Arrows (1.6.1): the Arrows tab. Each applies to arrows shot afterwards.
+    [ConfigKey("arrowDamageMultiplier")]
+    [Comment("Arrow Damage. Every arrow's damage factor, this many times the game's; multiplies with its kind's Damage. The bow's own share of a hit stays. Applies to arrows shot afterwards. Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double ArrowDamageMultiplier { get; set; } = 1;
+
+    [ConfigKey("arrowSpeedMultiplier")]
+    [Comment("Arrow Speed. Every player bow launches its arrows this many times faster (the game's 75 to 100 m/s). Faster arrows drop less and reach further in their lifetime. Step 0.05.")]
+    [Range(SpellRules.MinArrowSpeed, SpellRules.MaxArrowSpeed, SpellRules.ArrowStep)]
+    public double ArrowSpeedMultiplier { get; set; } = 1;
+
+    [ConfigKey("arrowLifetimeMultiplier")]
+    [Comment("Arrow Lifetime. How long a flying arrow lasts before it vanishes, this many times the game's 5 s: its reach together with its speed. Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double ArrowLifetimeMultiplier { get; set; } = 1;
+
+    [ConfigKey("arrowGravityMultiplier")]
+    [Comment("Arrow Gravity. How strongly arrows fall in flight, this many times the game's; 0 flies straight. Experimental: not yet seen in game. Step 0.05.")]
+    [Range(SpellRules.MinArrowGravity, SpellRules.MaxArrowGravity, SpellRules.ArrowStep)]
+    public double ArrowGravityMultiplier { get; set; } = 1;
+
+    [ConfigKey("standardArrowDamageMultiplier")]
+    [Comment("Standard Arrows Damage. Wooden, Flint, Copper, Bronze, Iron and Steel arrows (pierce). Multiplies with Arrow Damage. Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double StandardArrowDamageMultiplier { get; set; } = 1;
+
+    [ConfigKey("cuttingArrowDamageMultiplier")]
+    [Comment("Cutting Arrows Damage. Scrap, Ivory, Obsidian and Moonstone arrows (cut and pierce). Multiplies with Arrow Damage. Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double CuttingArrowDamageMultiplier { get; set; } = 1;
+
+    [ConfigKey("bluntArrowDamageMultiplier")]
+    [Comment("Blunt Arrows Damage. Bone and Blunt arrows. Multiplies with Arrow Damage. Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double BluntArrowDamageMultiplier { get; set; } = 1;
+
+    [ConfigKey("eternalArrowDamageMultiplier")]
+    [Comment("Eternal Arrows Damage. The eternal fire, ice, lightning and bone arrows. Multiplies with Arrow Damage. Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double EternalArrowDamageMultiplier { get; set; } = 1;
+
+    [ConfigKey("poisonArrowDamageMultiplier")]
+    [Comment("Poison Arrows Damage. The whole hit of poison arrows, poison included. Multiplies with Arrow Damage. Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double PoisonArrowDamageMultiplier { get; set; } = 1;
+
+    [ConfigKey("explosiveArrowDamageMultiplier")]
+    [Comment("Explosive Arrows Damage. Their explosion's damage. Multiplies with Arrow Damage. Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double ExplosiveArrowDamageMultiplier { get; set; } = 1;
+
+    [ConfigKey("shroudArrowDamageMultiplier")]
+    [Comment("Shroud Arrows Damage. The arrow's own hit; the zone it leaves has Zone Damage. Multiplies with Arrow Damage. Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double ShroudArrowDamageMultiplier { get; set; } = 1;
+
+    [ConfigKey("stunArrowDamageMultiplier")]
+    [Comment("Stun Arrows Damage. Multiplies with Arrow Damage. Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double StunArrowDamageMultiplier { get; set; } = 1;
+
+    [ConfigKey("poisonArrowPoisonMultiplier")]
+    [Comment("Poison Arrows Poison Damage. The poison share of the hit (the game's half), which the poison it leaves also deals. Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double PoisonArrowPoisonMultiplier { get; set; } = 1;
+
+    [ConfigKey("poisonArrowDurationMultiplier")]
+    [Comment("Poison Arrows Poison Duration. How long the poison lasts, this many times the game's 5 s. Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double PoisonArrowDurationMultiplier { get; set; } = 1;
+
+    [ConfigKey("explosiveArrowRadiusMultiplier")]
+    [Comment("Explosive Arrows Explosion Radius. The area the explosion hits (the game's 3 m), Echoing Explosives' second explosion too. Its look keeps its size. Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double ExplosiveArrowRadiusMultiplier { get; set; } = 1;
+
+    [ConfigKey("explosiveArrowTerrainDamageMultiplier")]
+    [Comment("Explosive Arrows Terrain Damage. How much ground each explosion digs, by hardness (the game's 500 to 25 on T2, 1000 to 50 above). Whole numbers. Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double ExplosiveArrowTerrainDamageMultiplier { get; set; } = 1;
+
+    [ConfigKey("explosiveArrowTerrainRadiusMultiplier")]
+    [Comment("Explosive Arrows Terrain Radius. How wide the crater is (the game's 2 m). Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double ExplosiveArrowTerrainRadiusMultiplier { get; set; } = 1;
+
+    [ConfigKey("explosiveArrowStructureDamageMultiplier")]
+    [Comment("Explosive Arrows Structure Damage. Damage to wood, stone and metal blocks and props (the game's 50 to 65 wood and stone, 10 to 16 metal). Whole numbers. Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double ExplosiveArrowStructureDamageMultiplier { get; set; } = 1;
+
+    [ConfigKey("shroudArrowZoneDamageMultiplier")]
+    [Comment("Shroud Arrows Zone Damage. The shroud zone's damage per tick (the game's 15, 30 or 45 by tier). Whole numbers. Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double ShroudArrowZoneDamageMultiplier { get; set; } = 1;
+
+    [ConfigKey("shroudArrowZoneDurationMultiplier")]
+    [Comment("Shroud Arrows Zone Duration. How long the shroud zone stays, this many times the game's 4 s. Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double ShroudArrowZoneDurationMultiplier { get; set; } = 1;
+
+    [ConfigKey("shroudArrowZoneAreaMultiplier")]
+    [Comment("Shroud Arrows Zone Area. The radius of the shroud zone (the game's 2 m). Its look keeps its size. Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double ShroudArrowZoneAreaMultiplier { get; set; } = 1;
+
+    [ConfigKey("flareArrowDurationMultiplier")]
+    [Comment("Flare Arrow Light Duration. How long the flare's light lasts, this many times the game's 120 s. Step 0.05.")]
+    [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
+    public double FlareArrowDurationMultiplier { get; set; } = 1;
 }

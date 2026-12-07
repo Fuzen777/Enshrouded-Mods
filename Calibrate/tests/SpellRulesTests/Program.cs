@@ -78,7 +78,7 @@ Check(SpellRules.ShapeKey(1744623269, 2) != SpellRules.ShapeKey(1744623269, 2.25
 Check(SpellRules.Same(2.6, 2.5999999046325684) && !SpellRules.Same(2.6, 2.61), "a float32 and its double are the same value, 2.6 and 2.61 are not");
 
 // The settings: 220, each once, in a known group, and the settings file's entries agree with the list.
-Check(SpellCatalog.Settings.Count == 346, $"there are 346 settings (found {SpellCatalog.Settings.Count})");
+Check(SpellCatalog.Settings.Count == 368, $"there are 368 settings (found {SpellCatalog.Settings.Count})");
 Check(SpellCatalog.Settings.Select(setting => setting.Key).Distinct().Count() == SpellCatalog.Settings.Count, "no setting key is listed twice");
 Check(SpellCatalog.Settings.All(setting => SpellCatalog.Groups.Contains(setting.Group)), "every setting is in a group of the settings page");
 var fileDefaults = new SpellSettings();
@@ -117,8 +117,28 @@ foreach (string key in SpellCatalog.DurationSpells.Select(spell => spell.Setting
 }
 
 // The settings window shows every setting on exactly one card, in the sections the user chose, and each card's labels are its own.
-List<string> windowKeys = SpellCatalog.WindowSpells.Concat(SpellCatalog.GemWindowSpells).Concat(SpellCatalog.SkillWindowSpells).SelectMany(spell => spell.Lines.Select(line => line.Key)).ToList();
-Check(windowKeys.Count == SpellCatalog.Settings.Count && windowKeys.Distinct().Count() == windowKeys.Count, $"the window's three tabs have each of the 346 settings once ({windowKeys.Count} lines, {windowKeys.Distinct().Count()} different)");
+List<string> windowKeys = SpellCatalog.WindowSpells.Concat(SpellCatalog.GemWindowSpells).Concat(SpellCatalog.SkillWindowSpells).Concat(SpellCatalog.ArrowWindowSpells).SelectMany(spell => spell.Lines.Select(line => line.Key)).ToList();
+Check(windowKeys.Count == SpellCatalog.Settings.Count && windowKeys.Distinct().Count() == windowKeys.Count, $"the window's four tabs have each of the {SpellCatalog.Settings.Count} settings once ({windowKeys.Count} lines, {windowKeys.Distinct().Count()} different)");
+
+// The Arrows tab (1.6.1): All Arrows, the plain arrows and the arrows with an effect; a Damage line on every kind but the Flare Arrow.
+Check(string.Join(", ", SpellCatalog.ArrowSections.Select(section => section.Name)) == "General, Arrows, Effects", "the Arrows tab's rows are General, Arrows and Effects");
+Check(SpellCatalog.ArrowWindowSpells[0].Spell == SpellCatalog.ArrowGeneralSpell && SpellCatalog.ArrowWindowSpells.Count == 10, "the Arrows tab: All Arrows, then a card per kind of arrow");
+Check(SpellCatalog.ArrowFamilies.All(family => SpellCatalog.ArrowWindowSpells.Single(card => card.Spell == family.Name).Lines.Any(line => line.Key == family.DamageKey) == family.HasDamage), "every kind of arrow with damage has its Damage line");
+Check(SpellCatalog.Settings.Where(setting => setting.Group == SpellCatalog.GroupArrows).All(setting => SpellCatalog.GeneralKeyFor(setting) == null), "the spells' General card leaves arrows alone");
+Check(SpellCatalog.ArrowFamilies.Single(family => family.Name == "Poison Arrows").DamageKey == "poisonArrowDamageMultiplier", "an arrow kind's damage key");
+foreach (string arrow in new[] { "Ammo_T0_Arrow_Wooden_Grassland_lvl3", "Ammo_T1_Arrow_Flint_lvl5", "Ammo_T6_Arrow_Steel_Gold_lvl38", "Ammo_T7_Arrow_Steel_Celesthium_lvl47", "Ammo_T1_Arrow_Scrap_lvl10",
+    "Ammo_T7_Arrow_Moonstone_lvl47", "Ammo_T2_Arrow_Bone_lvl15", "Ammo_T7_Arrow_Blunt_lvl47", "Ammo_T6_Arrow_Bone_Eternal_lvl36", "Ammo_T7_Arrow_Magic_Ice_Eternal_lvl45",
+    "Ammo_T2_Arrow_Copper_Poison_lvl15", "Ammo_T5_Arrow_SteelPoison_lvl35", "Ammo_T7_Arrow_Steel_Celesthium_Poison_lvl50", "Ammo_T4_Arrow_Explosive_lvl27", "Ammo_T5_Arrow_Fog_lvl35",
+    "Ammo_T3_Arrow_Stun_lvl20", "Ammo_T1_Arrow_Flare_lvl10" })
+{
+    Check(SpellCatalog.AnyArrowItem.IsMatch(arrow) && SpellCatalog.ArrowFamilies.Count(family => family.Items.IsMatch(arrow)) == 1, $"{arrow} is of exactly one kind ({SpellCatalog.ArrowFamilyOf(arrow)?.Name})");
+}
+Check(SpellCatalog.ArrowFamilyOf("Ammo_T5_Arrow_SteelPoison_lvl35")?.Name == "Poison Arrows" && SpellCatalog.ArrowFamilyOf("Ammo_T6_Arrow_Bone_Eternal_lvl36")?.Name == "Eternal Arrows", "poison steel and eternal bone arrows go by their effect");
+foreach (string bow in new[] { "Weapon_T1_2H_Bow_01", "Weapon_T1_2H_BowEpic_02", "Craft_Weapon_T7_2H_Lore_Bow_drakHeavy", "Weapon_T0_2H_Bow_Improvised_Craft" })
+{
+    Check(SpellCatalog.BowItem.IsMatch(bow), $"{bow} is a player's bow");
+}
+Check(!SpellCatalog.BowItem.IsMatch("Weapon_T1-TX_2H_Bow_Enemy_Fogger_Ranger") && !SpellCatalog.BowItem.IsMatch("Prop_Collection_WeaponStand_Bow"), "enemies' bows and bow props are not");
 Check(SpellCatalog.Settings.All(setting => windowKeys.Contains(setting.Key)), "no setting is missing from the window");
 Check(string.Join(", ", SpellCatalog.WindowSections.Select(section => section.Name)) == "General, Fire, Ice, Lightning, Shroud, Summons, Others, Items", "the sections are General, Fire, Ice, Lightning, Shroud, Summons, Others, Items");
 Check(SpellCatalog.WindowSpells.Where(spell => spell.IconItem != null).All(spell => spell.Lines[0].Key == SpellCatalog.CostKey(spell.Spell)), "every spell's card starts with its Mana Cost");

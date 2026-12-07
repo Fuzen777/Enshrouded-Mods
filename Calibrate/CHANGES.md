@@ -5,6 +5,19 @@ A **Kiln mod** (`src\better-spells-kiln`, id `better-spells`, C#) that changes t
 > [!note] History
 > Up to 2.0.9 Better Spells was a Shroudforge Lua mod (called Lasting Spells until 1.0.6) that applied its settings at game start, with a companion, **Better Spells Live** (id `better-spells-live`, its own versions headed Live below, tags `better-spells-live/vX.Y.Z`), that applied some of them while playing. 3.0.0 moved every setting of both into the Kiln mod, and the two Shroudforge mods were retired. Their sources, tests, probes and build script were removed on 21 Nov 2026 and are in the repository's history under the tags `better-spells/v2.0.9` and `better-spells-live/v1.0.5`, so paths in the older entries below, such as `src\better-spells`, `tests\test_live.py` or `Scripts\Build.ps1`, name files of that history. The Kiln Proof entry below is the small mod that tested the move. The spellbook became its own mod, Grimoire, on 24 Nov 2026.
 
+## 1.6.1 (not uploaded)
+
+- **Arrows tab** (the user's choice, 7 Dec 2026, after a look at what the game data holds on arrows): a fifth tab, between Skills and Settings, with an **All Arrows** card (Damage, Speed, Lifetime, Gravity) and a card per kind of arrow: Standard (pierce), Cutting (cut and pierce), Blunt (bone), Eternal, Poison, Explosive, Shroud, Stun and Flare. Each kind but the Flare Arrow has a Damage line that multiplies with All Arrows'. Where each lives (dump 26430625):
+  - **Damage**: the arrow item's damage factor (`damageSetup.dmgMod`, 0.5 on almost every arrow). A hit deals (power of the bow + power of the arrow) x their damage kinds, so the bow's own share stays.
+  - **Speed**: the player bows' launch speed (`equipment.placedEntityLocalSpawnVelocity.z`, 75 to 100 m/s). Arrows hold 0, so their bow's applies; one global multiplier keeps the bows' differences (the user's pick over a per-arrow speed).
+  - **Lifetime** and **Gravity (Experimental)**: the arrows' projectile templates (the items' `equipment.placedEntity`): `LifeTime` (5 s) and each collider's `physicsSetup.gravityFactor` (2.038). Gravity 0 flies straight. Not yet known whether the game's arrow flight reads the collider's factor.
+  - **Poison Arrows**: Poison Damage multiplies the item's poison share (0.5, which the poison it leaves also deals), Poison Duration the projectiles' DebuffDuration (`0x130a0ef2`, 5 s).
+  - **Explosive Arrows**: Explosion Radius on `Explosion_Player_Arrow_Explosive`, its water twin and Echoing Explosives' second explosion (3 m and 2 m); the look keeps its size.
+  - **Shroud Arrows**: the zones `Zone_Player_Arrow_T2/T5/T7_Fog`: Zone Damage (flat `0x72864524`, 15, 30 or 45 per tick, whole numbers), Zone Duration (`LifeTime`, 4 s), Zone Area (2 m; the look keeps its size).
+  - **Flare Arrow**: Light Duration, the `LifeTime` of `VFX_Arrow_Flare` (120 s).
+  - **Explosive Arrows** also get Terrain Damage (DamageTerraformingSetup `0x928ebfe3` by hardness, on the arrow items and on `Terraform_Explosion_Arrow_Explosive`; whole numbers), Terrain Radius (the crater template's RangeTerraforming `0x5258131e`, 2 m) and Structure Damage (the items' wood, stone and metal damage: 50 to 65, 10 to 16), asked the same evening. Whether the item's or the template's terrain numbers win in game is not known, so both are written.
+  - Left out: stack size (not balance; the user's call) and a per-arrow speed. 368 settings. Built in the cloud container, not seen in game yet.
+
 ## 1.6.0
 
 - **Nexus upload of 1.5.7** (asked 7 Dec 2026, after the user saw Multi Shot work at 100%): no code change; the version moved and the mod icon ships. `Changelog.mdbbcode` covers 1.5.1 to 1.5.7 (the rename, Spell Stats with its estimates, the bow skill procs, the Settings tab) and the icon. The Nexus page gains a Spell Stats section, the Settings tab, the bow skills and Spell Stats' Kiln 0.2.0-dev.32.25.

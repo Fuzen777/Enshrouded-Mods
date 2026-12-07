@@ -316,6 +316,14 @@ public sealed record WindowSpell(string Spell, Regex? IconItem, CardLine[] Lines
 public sealed record WindowSection(string Name, WindowSpell[] Spells);
 
 /// <summary>Every setting, and which items, templates and casts of the game each one changes, by name. No Kiln here, so the tests check the names against the game data dump.</summary>
+/// <summary>A kind of arrow on the Arrows tab (1.6.1): its card, its items by name, and whether it deals damage of its own (the Flare Arrow
+/// deals none). Its Damage setting multiplies its items' damage factor together with All Arrows' Damage.</summary>
+public sealed record ArrowFamily(string Name, Regex Items, bool HasDamage = true)
+{
+    /// <summary>"Poison Arrows" is poisonArrowDamageMultiplier.</summary>
+    public string DamageKey => SpellCatalog.CamelCase(Name.Replace(" Arrows", "", StringComparison.Ordinal).Replace(" Arrow", "", StringComparison.Ordinal)) + "ArrowDamageMultiplier";
+}
+
 public static class SpellCatalog
 {
     public const string GroupSummons = "Summons";
@@ -332,6 +340,111 @@ public static class SpellCatalog
     public const string GroupGemGeneral = "Gem General";
     public const string GroupGemStats = "Gem Stats";
     public const string GroupSkills = "Skills";
+    public const string GroupArrows = "Arrows";
+
+    // The Arrows tab (1.6.1): All Arrows' card for every arrow and bow, then a card per kind of arrow.
+    public const string ArrowGeneralSpell = "All Arrows";
+    public const string ArrowDamageKey = "arrowDamageMultiplier";
+    public const string ArrowSpeedKey = "arrowSpeedMultiplier";
+    public const string ArrowLifetimeKey = "arrowLifetimeMultiplier";
+    public const string ArrowGravityKey = "arrowGravityMultiplier";
+    public const string PoisonArrowPoisonKey = "poisonArrowPoisonMultiplier";
+    public const string PoisonArrowDurationKey = "poisonArrowDurationMultiplier";
+    public const string ExplosiveArrowRadiusKey = "explosiveArrowRadiusMultiplier";
+    public const string ExplosiveArrowTerrainDamageKey = "explosiveArrowTerrainDamageMultiplier";
+    public const string ExplosiveArrowTerrainRadiusKey = "explosiveArrowTerrainRadiusMultiplier";
+    public const string ExplosiveArrowStructureDamageKey = "explosiveArrowStructureDamageMultiplier";
+    public const string ShroudArrowZoneDamageKey = "shroudArrowZoneDamageMultiplier";
+    public const string ShroudArrowZoneDurationKey = "shroudArrowZoneDurationMultiplier";
+    public const string ShroudArrowZoneAreaKey = "shroudArrowZoneAreaMultiplier";
+    public const string FlareArrowDurationKey = "flareArrowDurationMultiplier";
+
+    /// <summary>Every arrow item: Ammo_T4_Arrow_Iron_lvl22, Ammo_T7_Arrow_Magic_Ice_Eternal_lvl45.</summary>
+    public static readonly Regex AnyArrowItem = new Regex(@"^Ammo_T\d+_Arrow_", RegexOptions.CultureInvariant);
+
+    /// <summary>The players' bows (not the enemies'): an arrow leaves at its bow's speed, equipment.placedEntityLocalSpawnVelocity
+    /// (z 75 to 100; arrows hold 0, so the bow's applies).</summary>
+    public static readonly Regex BowItem = new Regex(@"^(Craft_)?Weapon_T[0-9X-]+_2H_(Lore_)?Bow(?!.*Enemy)", RegexOptions.CultureInvariant);
+
+    /// <summary>The kinds of arrow (dump 26430625), each item in exactly one: by damage kind (pierce, cut and pierce, blunt), the eternal
+    /// (magic) arrows, and the arrows with an effect.</summary>
+    public static readonly IReadOnlyList<ArrowFamily> ArrowFamilies = new[]
+    {
+        new ArrowFamily("Standard Arrows", Arrow(@"(Wooden_Grassland|Flint|Copper|Bronze|Iron|Steel|Steel_Gold|Steel_Celesthium)")),
+        new ArrowFamily("Cutting Arrows", Arrow(@"(Scrap|Ivory|Obsidian|Moonstone)")),
+        new ArrowFamily("Blunt Arrows", Arrow(@"(Bone|Blunt)")),
+        new ArrowFamily("Eternal Arrows", Arrow(@"([A-Za-z_]+_)?Eternal")),
+        new ArrowFamily("Poison Arrows", Arrow(@"[A-Za-z_]*Poison")),
+        new ArrowFamily("Explosive Arrows", Arrow("Explosive")),
+        new ArrowFamily("Shroud Arrows", Arrow("Fog")),
+        new ArrowFamily("Stun Arrows", Arrow("Stun")),
+        new ArrowFamily("Flare Arrow", Arrow("Flare"), HasDamage: false),
+    };
+
+    /// <summary>The explosive arrows' explosions (on land, on water, and Echoing Explosives' second one).</summary>
+    public static readonly Regex ArrowExplosionTemplate = new Regex(@"^Explosion_Player_Arrow_Explosive(_WaterHit|_SKILL_Secondary_ChainReaction)?$", RegexOptions.CultureInvariant);
+
+    /// <summary>The Shroud Arrows' zones, one per tier (2 m, 4 s, a flat 15, 30 or 45 shroud damage per tick in config 0x72864524).</summary>
+    public static readonly Regex ArrowShroudZoneTemplate = new Regex(@"^Zone_Player_Arrow_T\d+_Fog$", RegexOptions.CultureInvariant);
+
+    /// <summary>The Flare Arrow's light (120 s).</summary>
+    public const string ArrowFlareTemplate = "VFX_Arrow_Flare";
+
+    /// <summary>The explosive arrows' crater (RangeTerraforming 0x5258131e, 2 m; DamageTerraformingSetup 0x928ebfe3, which the arrow items
+    /// also carry: 500 to 25 on T2, 1000 to 50 above, by the ground's hardness).</summary>
+    public const string ArrowTerraformTemplate = "Terraform_Explosion_Arrow_Explosive";
+
+    private static Regex Arrow(string kind)
+    {
+        return new Regex(@"^Ammo_T\d+_Arrow_" + kind + @"_lvl\d+$", RegexOptions.CultureInvariant);
+    }
+
+    /// <summary>The kind of an arrow item, or null for an arrow of none (a later game's new arrow: All Arrows still applies).</summary>
+    public static ArrowFamily? ArrowFamilyOf(string itemName)
+    {
+        return ArrowFamilies.FirstOrDefault(family => family.Items.IsMatch(itemName));
+    }
+
+    /// <summary>The Arrows tab: All Arrows, then the plain arrows and the arrows with an effect.</summary>
+    public static readonly IReadOnlyList<WindowSection> ArrowSections = MakeArrowSections();
+
+    /// <summary>Every card of the Arrows tab, section after section.</summary>
+    public static readonly IReadOnlyList<WindowSpell> ArrowWindowSpells = Flatten(ArrowSections);
+
+    private static WindowSection[] MakeArrowSections()
+    {
+        WindowSpell Card(string name, params CardLine[] extra)
+        {
+            ArrowFamily family = ArrowFamilies.Single(candidate => candidate.Name == name);
+            var lines = new List<CardLine>();
+            if (family.HasDamage)
+            {
+                lines.Add(Line("Damage", family.DamageKey));
+            }
+            lines.AddRange(extra);
+            return new WindowSpell(name, family.Items, lines.ToArray());
+        }
+        return new[]
+        {
+            new WindowSection("General", new[]
+            {
+                new WindowSpell(ArrowGeneralSpell, null, new[]
+                {
+                    Line("Damage", ArrowDamageKey), Line("Speed", ArrowSpeedKey), Line("Lifetime", ArrowLifetimeKey), Line("Gravity (Experimental)", ArrowGravityKey),
+                }),
+            }),
+            new WindowSection("Arrows", new[] { Card("Standard Arrows"), Card("Cutting Arrows"), Card("Blunt Arrows"), Card("Eternal Arrows") }),
+            new WindowSection("Effects", new[]
+            {
+                Card("Poison Arrows", Line("Poison Damage", PoisonArrowPoisonKey), Line("Poison Duration", PoisonArrowDurationKey)),
+                Card("Explosive Arrows", Line("Explosion Radius", ExplosiveArrowRadiusKey), Line("Terrain Damage", ExplosiveArrowTerrainDamageKey),
+                    Line("Terrain Radius", ExplosiveArrowTerrainRadiusKey), Line("Structure Damage", ExplosiveArrowStructureDamageKey)),
+                Card("Shroud Arrows", Line("Zone Damage", ShroudArrowZoneDamageKey), Line("Zone Duration", ShroudArrowZoneDurationKey), Line("Zone Area", ShroudArrowZoneAreaKey)),
+                Card("Stun Arrows"),
+                Card("Flare Arrow", Line("Light Duration", FlareArrowDurationKey)),
+            }),
+        };
+    }
 
     // The General card: one multiplier per kind of setting for every spell, and whether it multiplies with the spells' own or is a
     // floor under them.
@@ -926,7 +1039,7 @@ public static class SpellCatalog
     });
 
     /// <summary>The groups of the settings page, in its order.</summary>
-    public static readonly IReadOnlyList<string> Groups = new[] { GroupSummons, GroupDuration, GroupDamage, GroupRadius, GroupCasting, GroupHealth, GroupPerception, GroupCost, GroupCastTime, GroupGeneral, GroupGemDamage, GroupGemGeneral, GroupGemStats, GroupSkills };
+    public static readonly IReadOnlyList<string> Groups = new[] { GroupSummons, GroupDuration, GroupDamage, GroupRadius, GroupCasting, GroupHealth, GroupPerception, GroupCost, GroupCastTime, GroupGeneral, GroupGemDamage, GroupGemGeneral, GroupGemStats, GroupSkills, GroupArrows };
 
     // Root's and Blizzard's zones hold enemies and slow them for the spell's main duration (their DebuffDuration config), so it follows the setting.
     public static readonly IReadOnlyList<DurationSpell> DurationSpells = new[]
@@ -1298,6 +1411,24 @@ public static class SpellCatalog
         settings.AddRange(GemStats.SelectMany(stat => stat.Settings()));
         settings.AddRange(SkillStats.SelectMany(stat => stat.Settings()));
         settings.AddRange(SkillGroups.SelectMany(group => group.Settings()));
+        settings.Add(Arrow(ArrowDamageKey, "Arrow Damage"));
+        settings.Add(new SettingInfo(ArrowSpeedKey, "Arrow Speed", GroupArrows, SettingKind.Multiplier, SpellRules.MinArrowSpeed, SpellRules.MaxArrowSpeed, SpellRules.ArrowStep, 1));
+        settings.Add(Arrow(ArrowLifetimeKey, "Arrow Lifetime"));
+        settings.Add(new SettingInfo(ArrowGravityKey, "Arrow Gravity", GroupArrows, SettingKind.Multiplier, SpellRules.MinArrowGravity, SpellRules.MaxArrowGravity, SpellRules.ArrowStep, 1));
+        foreach (ArrowFamily family in ArrowFamilies.Where(family => family.HasDamage))
+        {
+            settings.Add(Arrow(family.DamageKey, family.Name + " Damage"));
+        }
+        settings.Add(Arrow(PoisonArrowPoisonKey, "Poison Arrows Poison Damage"));
+        settings.Add(Arrow(PoisonArrowDurationKey, "Poison Arrows Poison Duration"));
+        settings.Add(Arrow(ExplosiveArrowRadiusKey, "Explosive Arrows Explosion Radius"));
+        settings.Add(Arrow(ExplosiveArrowTerrainDamageKey, "Explosive Arrows Terrain Damage"));
+        settings.Add(Arrow(ExplosiveArrowTerrainRadiusKey, "Explosive Arrows Terrain Radius"));
+        settings.Add(Arrow(ExplosiveArrowStructureDamageKey, "Explosive Arrows Structure Damage"));
+        settings.Add(Arrow(ShroudArrowZoneDamageKey, "Shroud Arrows Zone Damage"));
+        settings.Add(Arrow(ShroudArrowZoneDurationKey, "Shroud Arrows Zone Duration"));
+        settings.Add(Arrow(ShroudArrowZoneAreaKey, "Shroud Arrows Zone Area"));
+        settings.Add(Arrow(FlareArrowDurationKey, "Flare Arrow Light Duration"));
         return settings;
     }
 
@@ -1336,6 +1467,11 @@ public static class SpellCatalog
     private static AreaTemplates Templates(string namePattern, int vfxSizeIndex = -1, bool hasReach = false, double sizedToMeters = 0)
     {
         return new AreaTemplates(new Regex(namePattern, RegexOptions.CultureInvariant), vfxSizeIndex, hasReach, sizedToMeters);
+    }
+
+    private static SettingInfo Arrow(string key, string label)
+    {
+        return new SettingInfo(key, label, GroupArrows, SettingKind.Multiplier, SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep, 1);
     }
 
     private static SettingInfo Count(string key, string label)
