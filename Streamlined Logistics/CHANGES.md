@@ -7,6 +7,13 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` copies it to `<game>\kiln\mods\streamlined-logistics`, where Kiln loads it as a drop-in (game closed).
 
 
+## 1.3.4
+
+- **Choose Items as grids** (the user, 7 Dec 2026: "can we show it as a grid instead of a list?"). Kiln's `UiItemPicker` (used in 1.3.3) only draws a list (no grid mode as of 0.2.0-dev.32.24), so the picker is now the mod's own, over the same `GameItemCatalog`: **Items In <name>** is a grid of the category's items (the Items tab's cells, Icon Size applies; hover names it, a click removes it), and **Add Items** is a search field over grids of the game's other items, one per item category under the game's own word for it (`Content.CategoryLabel`), a click adding the item. The search matches the name, English name or debug name (`GameItemCatalog.Search`) and is run again only when the text, the file or the game's list changes. At most 600 cells are drawn; past that a note asks for a narrower search. What Kiln's picker had and the grid lacks: keyboard and controller navigation of the list.
+
+> [!warning]
+> Not yet seen in game.
+
 ## 1.3.3
 
 - **Choose Items picks from every item of the game** (the user, 7 Dec 2026, with Kiln 0.2.0-dev.32.24's `UiItemPicker`). On Kiln 32.24 and newer, Choose Items on the Categories tab shows **Items In <name>**: every item of the game the category takes (wildcards and `-name` entries applied, from `GameItemCatalog`), each with **Remove**, then **Add Items**: Kiln's searchable item picker (game look, names in the player's language, grouped by category) offering every item the file can name that the category doesn't take yet. A pick adds it at once (`SetItemInOwnCategory` now takes the catalog's debug name). So items you don't have yet can be added. The category's list is made again only when the category, the file or the game's item list changes (`BitsOf` walks every category). `UiItemPicker` and `GameItemCatalog` are experimental (KILNX033, suppressed around `DrawCatalogPicker`). On an older Kiln, the method fails to compile on first use (`TypeLoadException` and similar, caught once) and the 1.2.8 checkbox list of the items you have stays; the manifest's apiVersion is unchanged.

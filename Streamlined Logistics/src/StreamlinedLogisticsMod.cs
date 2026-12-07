@@ -347,9 +347,13 @@ public sealed class StreamlinedLogisticsMod : Mod
     // The category whose items are being chosen below the list (since 1.2.8), and that list's search.
     private string? _pickingCategory;
     private string _pickSearch = "";
-    // Choose Items with Kiln's item picker (since 1.3.3, Kiln 0.2.0-dev.32.24): every item of the game, had or not. Kept as
-    // object so that an older Kiln, which lacks the type, never loads it: there the checkbox list of the items you have stays.
-    private object? _catalogPicker;
+    // Choose Items over Kiln's list of the game's items (since 1.3.3, Kiln 0.2.0-dev.32.24): every item of the game, had or not,
+    // in grids (since 1.3.4). The shown list is kept as object so that an older Kiln, which lacks GameItemEntry, never loads it:
+    // there the checkbox list of the items you have stays.
+    private const int MaxCatalogCells = 600;
+    private object? _catalogAddShown;
+    private string? _catalogAddSearch;
+    private HashSet<uint> _catalogIdsIn = new();
     private bool _catalogPickerBroken;
     // The category's items in the game's list, made again when the category, the file or the game's list changes.
     private CategoryTable? _catalogItemsTable;
@@ -6103,8 +6107,9 @@ public sealed class StreamlinedLogisticsMod : Mod
     }
 
 #pragma warning disable KILNX033 // Kiln's item picker and the game's item list are experimental in 0.2.0-dev.32.24
-    // Choose Items on Kiln 0.2.0-dev.32.24 and newer (since 1.3.3): the category's items with Remove, then Kiln's item picker
-    // (UiItemPicker over GameItemCatalog: the game's own items, also those nobody has yet) to add one. False: use the old list.
+    // Choose Items on Kiln 0.2.0-dev.32.24 and newer (since 1.3.3): a grid of the category's items (a click removes one), then a
+    // search and grids of the game's other items by category (GameItemCatalog: also those nobody has yet; a click adds one).
+    // Kiln's UiItemPicker (1.3.3) draws only a list, so since 1.3.4 the grids are the mod's own. False: use the old list.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private bool DrawCatalogPicker(UiDraw ui, OwnCategory category)
     {
@@ -6124,12 +6129,6 @@ public sealed class StreamlinedLogisticsMod : Mod
             ui.TextDisabled("Reading the game's items...");
             return true;
         }
-        var picker = _catalogPicker as UiItemPicker;
-        if (picker == null)
-        {
-            picker = new UiItemPicker();
-            _catalogPicker = picker;
-        }
         long revision = GameItemCatalog.Revision;
         if (!ReferenceEquals(table, _catalogItemsTable) || _catalogItemsCategory != category.Name || _catalogItemsRevision != revision)
         {
@@ -6145,52 +6144,113 @@ public sealed class StreamlinedLogisticsMod : Mod
             }
             itemsIn.Sort((left, right) => string.Compare(left.Name, right.Name, StringComparison.CurrentCultureIgnoreCase));
             _catalogItemsIn = itemsIn;
+            _catalogIdsIn = idsIn;
             _catalogItemsTable = table;
             _catalogItemsCategory = category.Name;
             _catalogItemsRevision = revision;
-            // Only items the file can name, and not those the category already takes.
-            picker.Filter = entry => !string.IsNullOrWhiteSpace(entry.DebugName) && !idsIn.Contains(entry.Id.Value);
+            _catalogAddSearch = null;
         }
         string name = category.Name;
         if (_catalogItemsIn.Count == 0)
         {
             ui.TextDisabled("No items yet.");
         }
-        else if (ui.BeginChild("in-items", 0, Math.Min(_catalogItemsIn.Count * 28f + 8f, 168f) * ui.Scale))
+        else if (ui.BeginChild("in-items", 0, 150 * _iconScale * ui.Scale))
         {
-            foreach ((uint id, string itemName, string debugName) in _catalogItemsIn)
+            GridLayout grid = BeginGrid(ui);
+            for (int index = 0; index < _catalogItemsIn.Count; index++)
             {
-                using (ui.Id("in:" + id.ToString(CultureInfo.InvariantCulture)))
+                (uint id, string itemName, string debugName) = _catalogItemsIn[index];
+                if (DrawCatalogCell(ui, "in:", id, itemName + "\nClick: Remove", index, grid))
                 {
-                    ui.ItemIconTrimmed(new ItemId(id), 20 * _iconScale * ui.Scale);
-                    ui.SameLine();
-                    ui.Text(itemName);
-                    ui.SameLine();
-                    if (ui.SmallButton("Remove"))
-                    {
-                        Post(() => SetItemInOwnCategory(id, itemName, name, false, debugName));
-                    }
+                    Post(() => SetItemInOwnCategory(id, itemName, name, false, debugName));
                 }
             }
+            EndGrid(ui, grid, _catalogItemsIn.Count);
         }
         if (_catalogItemsIn.Count > 0)
         {
             ui.EndChild();
         }
         ui.Separator("Add Items");
+        ui.NextItemWidth(220 * ui.Scale);
+        ui.InputText("Search##add-search", ref _pickSearch, 64);
+        if (_catalogAddSearch != _pickSearch)
+        {
+            // The game's named items the search keeps (name, English name or debug name), less those the category takes or the file
+            // can't name, in the list's order: by category, then by name.
+            var shown = new List<GameItemEntry>();
+            foreach (GameItemEntry entry in GameItemCatalog.Search(_pickSearch, null))
+            {
+                if (!string.IsNullOrWhiteSpace(entry.DebugName) && !_catalogIdsIn.Contains(entry.Id.Value))
+                {
+                    shown.Add(entry);
+                }
+            }
+            _catalogAddShown = shown;
+            _catalogAddSearch = _pickSearch;
+        }
+        var addShown = (List<GameItemEntry>)_catalogAddShown!;
+        if (addShown.Count == 0)
+        {
+            ui.TextDisabled("No item's name has those words.");
+            return true;
+        }
+        if (addShown.Count > MaxCatalogCells)
+        {
+            ui.SameLine();
+            ui.TextDisabled($"{MaxCatalogCells} of {addShown.Count} shown: search to narrow.");
+        }
         if (ui.BeginChild("add-items", 0, 320 * ui.Scale))
         {
-            if (picker.Draw(ui, "sl.add-item") == UiItemPickerResult.Picked && GameItemCatalog.Get(picker.Picked) is { } picked
-                && !string.IsNullOrWhiteSpace(picked.DebugName))
+            // One grid per category, under its name.
+            int count = Math.Min(addShown.Count, MaxCatalogCells);
+            int start = 0;
+            while (start < count)
             {
-                uint id = picked.Id.Value;
-                string itemName = picked.DisplayName;
-                string debugName = picked.DebugName!;
-                Post(() => SetItemInOwnCategory(id, itemName, name, true, debugName));
+                ItemCategory? group = addShown[start].Category;
+                int end = start;
+                while (end < count && addShown[end].Category == group)
+                {
+                    end++;
+                }
+                ui.TextDisabled(group is { } known ? Content.CategoryLabel(known, null).DisplayName : "Other");
+                GridLayout grid = BeginGrid(ui);
+                for (int index = start; index < end; index++)
+                {
+                    GameItemEntry entry = addShown[index];
+                    if (DrawCatalogCell(ui, "add:", entry.Id.Value, entry.DisplayName + "\nClick: Add", index - start, grid))
+                    {
+                        uint id = entry.Id.Value;
+                        string itemName = entry.DisplayName;
+                        string debugName = entry.DebugName!;
+                        Post(() => SetItemInOwnCategory(id, itemName, name, true, debugName));
+                    }
+                }
+                EndGrid(ui, grid, end - start);
+                start = end;
             }
         }
         ui.EndChild();
         return true;
+    }
+
+    /// <summary>A cell of Choose Items' grids: a button with the item's icon and its tip. True when clicked.</summary>
+    private bool DrawCatalogCell(UiDraw ui, string idPrefix, uint item, string tip, int cellIndex, GridLayout grid)
+    {
+        float cellX = grid.OriginX + (cellIndex % grid.Columns) * (grid.CellSize + grid.Spacing);
+        float cellY = grid.OriginY + (cellIndex / grid.Columns) * (grid.CellSize + grid.Spacing);
+        float margin = 3 * ui.Scale;
+        using (ui.Id(idPrefix + item.ToString(CultureInfo.InvariantCulture)))
+        {
+            ui.SetCursor(cellX, cellY);
+            bool clicked = ui.Button("##cell", grid.CellSize, grid.CellSize);
+            ui.Tooltip(tip);
+            float iconSize = Math.Min(grid.CellSize - 2 * margin, MaxGridIconPixels * Math.Max(1f, _iconScale));
+            ui.SetCursor(cellX + (grid.CellSize - iconSize) / 2, cellY + (grid.CellSize - iconSize) / 2);
+            ui.ItemIconTrimmed(new ItemId(item), iconSize);
+            return clicked;
+        }
     }
 #pragma warning restore KILNX033
 
