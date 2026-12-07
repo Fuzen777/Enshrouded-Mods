@@ -48,6 +48,8 @@ public sealed partial class BetterSpellsMod
     private bool _statsUnavailableLogged;
     // The staff of the last preview that worked: used while the player holds something else.
     private ItemInstanceRef _lastStaff = ItemInstanceRef.None;
+    private bool _rangedSlotLogged;
+    private readonly HashSet<string> _loggedGaps = new HashSet<string>(StringComparer.Ordinal);
 
     // Kiln 0.2.0-dev.31.16's docking: on an older Kiln this throws MissingMethodException and the stats window stays away.
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -301,9 +303,11 @@ public sealed partial class BetterSpellsMod
         {
             return Note(row, spell, "Your character can't be read right now.");
         }
+        // The staff in hand, else the equipped ranged weapon (the staff the hotbar would draw), else the last one that worked.
         ItemInstanceRef held = Kiln.Items.Held(player);
+        ItemInstanceRef equippedStaff = EquippedRanged(player);
         SpellCombatPreview? preview = null;
-        foreach (ItemInstanceRef staff in new[] { held, _lastStaff })
+        foreach (ItemInstanceRef staff in new[] { held, equippedStaff, _lastStaff })
         {
             if (staff.IsNone)
             {
@@ -327,9 +331,44 @@ public sealed partial class BetterSpellsMod
         }
         if (preview == null)
         {
-            return Note(row, spell, "Hold a staff to see this spell's numbers with it.");
+            return Note(row, spell, "Equip or hold a staff to see this spell's numbers with it.");
         }
-        return Describe(row, preview);
+        StatsResult result = Describe(row, preview);
+        LogGaps(preview, result);
+        return result;
+    }
+
+    private ItemInstanceRef EquippedRanged(EntityId player)
+    {
+        try
+        {
+            return Kiln.Items.Equipped(player, EquipmentSlot.RangedWeapon);
+        }
+        catch (KilnUnavailableException error)
+        {
+            if (!_rangedSlotLogged)
+            {
+                _rangedSlotLogged = true;
+                Log.Info($"Spell Stats: the equipped ranged weapon can't be read: {error.Message}");
+            }
+            return ItemInstanceRef.None;
+        }
+    }
+
+    // Each distinct set of reasons Kiln gave for numbers it left out, once per spell item and staff, so a dash can be explained.
+    private void LogGaps(SpellCombatPreview p, StatsResult result)
+    {
+        var gaps = result.Lines.Concat(result.Effects).Where(line => line.Tip != null && line.Value == "-")
+            .Select(line => line.Label + ": " + line.Tip).ToList();
+        if (gaps.Count == 0)
+        {
+            return;
+        }
+        string message = $"Spell Stats: {p.SpellDisplayName} ({p.Spell}) with {p.StaffDisplayName}: " + string.Join(" | ", gaps);
+        if (_loggedGaps.Count < 200 && _loggedGaps.Add(message))
+        {
+            Log.Info(message);
+        }
     }
 
     private static SpellCombatPreview Preview(EntityId player, ItemInstanceRef staff, uint spell, ref CombatPreviewContext context)
