@@ -278,6 +278,14 @@ public static class ChestRules
     public const int MinTidyDelaySeconds = 1;
     public const int MaxTidyDelaySeconds = 10;
     public const int DefaultTidyDelaySeconds = 2;
+    // Icon Size (since 1.3.2, a Nexus request): the item icons and grid cells of the mod's screen, in percent of their usual size.
+    public const int MinIconSizePercent = 50;
+    public const int MaxIconSizePercent = 200;
+    public const int DefaultIconSizePercent = 100;
+
+    /// <summary>The Icon Size setting as a factor of the usual size (1 for 100 %), clamped to its bounds.</summary>
+    public static float IconScale(int percent) =>
+        Math.Clamp(percent <= 0 ? DefaultIconSizePercent : percent, MinIconSizePercent, MaxIconSizePercent) / 100f;
     /// <summary>A chest farther away than this is not marked in the world.</summary>
     public const double MaxHighlightMeters = 200;
     /// <summary>The stored items' share of the F2 window's width beside the backpack: its default and its bounds (since 0.10.40).</summary>

@@ -672,5 +672,11 @@ treeState.Collapsed.Add("Gear/Weapons");
 Check(ChestRules.TryParse(ChestRules.Serialize(treeState), out StoredState treeRead, out _) && treeRead.HiddenTreeChosen && treeRead.HiddenTree.Contains("materials")
     && treeRead.Collapsed.Contains("Gear/Weapons"), "the tree's hidden and folded lists are saved and read back");
 
+// Icon Size (1.3.2): percent to factor, clamped; 0 (a missing value) is the default.
+Check(ChestRules.IconScale(100) == 1f, "Icon Size 100 % is the usual size");
+Check(ChestRules.IconScale(150) == 1.5f, "Icon Size 150 % is one and a half times");
+Check(ChestRules.IconScale(10) == 0.5f && ChestRules.IconScale(999) == 2f, "Icon Size is kept within 50 to 200 %");
+Check(ChestRules.IconScale(0) == 1f, "a missing Icon Size is 100 %");
+
 Console.WriteLine(failures == 0 ? "ChestRules: all checks passed" : $"ChestRules: {failures} check(s) failed");
 return failures == 0 ? 0 : 1;

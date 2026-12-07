@@ -97,4 +97,9 @@ public sealed class ChestSettings
     [Comment("Link Radius (m). How far from your character Link Nearby Chests reaches.")]
     [Range(ChestRules.MinLinkRadiusMeters, ChestRules.MaxLinkRadiusMeters)]
     public int LinkRadiusMeters { get; set; } = (int)ChestRules.DefaultLinkRadiusMeters;
+
+    [ConfigKey("iconSizePercent")]
+    [Comment("Icon Size (%). The size of the item icons and grid cells in the mod's screen, in percent of their usual size. The screen as a whole follows Kiln's own Size and Text Size settings (Settings > Kiln).")]
+    [Range(ChestRules.MinIconSizePercent, ChestRules.MaxIconSizePercent)]
+    public int IconSizePercent { get; set; } = ChestRules.DefaultIconSizePercent;
 }

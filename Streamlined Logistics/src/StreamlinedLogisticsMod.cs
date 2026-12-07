@@ -58,9 +58,10 @@ public sealed class StreamlinedLogisticsMod : Mod
     private const float ListIconSize = 30f;
     private const float GridCellSize = 58f;
     private const float GridSpacing = 6f;
-    // A grid icon is never drawn larger than this many real pixels. Kiln reads a trimmed icon at twice its drawn size and keeps
-    // at most 256 icons in 24 MB: above 64 pixels it reads the 256-pixel pictures, of which only about 90 fit, and the rest of a
-    // screenful then stays on placeholders.
+    // A grid icon is never drawn larger than this many real pixels (times Icon Size above 100 %). Kiln reads a trimmed icon at a
+    // sharper level than its drawn size and keeps a limited number of them (512 icons in 48 MB by default since Kiln
+    // 0.2.0-dev.31): large icons read the 256-pixel pictures, of which far fewer fit, and the rest of a screenful would stay on
+    // placeholders. A larger Icon Size also makes the cells larger, so fewer show at once and the budget holds.
     private const float MaxGridIconPixels = 64f;
     // The list of food and drink that can be used from a chest, made by Scripts\make_usable_items.py and built into the mod.
     // Where each item goes in the category tree, made by Scripts\make_item_categories.py and built into the mod.
@@ -326,6 +327,8 @@ public sealed class StreamlinedLogisticsMod : Mod
     private volatile bool _detailsBroken;
     private sealed record PendingSetting(object Value, long ApplyAtTick);
     private readonly ConcurrentDictionary<string, PendingSetting> _settingsPending = new();
+    // Icon Size as a factor (1 = 100 %), read once per frame of the screen.
+    private float _iconScale = 1f;
     private volatile Highlight? _highlight;
     private volatile DepositHighlight? _depositHighlight;
     private int _highlightLogs;
@@ -3110,6 +3113,9 @@ public sealed class StreamlinedLogisticsMod : Mod
             "How long a chest clicked in the Chests list, or the chests of a quick deposit, stay marked.");
         SettingToggle(ui, "outlineThroughWalls", "Outline Through Walls", settings.OutlineThroughWalls,
             "Lit chests also get their outline through walls and the ground, in the chest's own shape.\nOff: the game's outline where the chest is in sight, and a box with its name through walls.\nKiln 0.2.0-dev.32.13 and newer can cost a lot of frame rate with it on: leave it off until Kiln fixes it.");
+        ui.Separator("Display");
+        SettingSlider(ui, "iconSizePercent", "Icon Size (%)", settings.IconSizePercent, ChestRules.MinIconSizePercent, ChestRules.MaxIconSizePercent,
+            "The size of the item icons and grid cells in this screen.\nTo make the whole screen and its text larger, use Kiln's Size and Text Size (Settings > Kiln).");
     }
 
     private void SettingToggle(UiDraw ui, string key, string label, bool current, string help)
@@ -3215,6 +3221,15 @@ public sealed class StreamlinedLogisticsMod : Mod
         SaveState();
         Log.Info($"rules: {deposit.Count} deposit rule(s), {salvage.Count} salvage rule(s)");
         return Task.CompletedTask;
+    }
+
+    // Icon Size: the value being dragged in the Settings tab shows at once, before the setting is written.
+    private float CurrentIconScale()
+    {
+        int percent = _settingsPending.TryGetValue("iconSizePercent", out PendingSetting? pending) && pending.Value is int shown
+            ? shown
+            : _settings?.Value.IconSizePercent ?? ChestRules.DefaultIconSizePercent;
+        return ChestRules.IconScale(percent);
     }
 
     private void SettingSlider(UiDraw ui, string key, string label, int current, double min, double max, string help)
@@ -5041,6 +5056,7 @@ public sealed class StreamlinedLogisticsMod : Mod
 
     private void Draw(UiDraw ui)
     {
+        _iconScale = CurrentIconScale();
         if (ui.Scale > 0)
         {
             var window = ui.WindowRect;
@@ -5335,7 +5351,7 @@ public sealed class StreamlinedLogisticsMod : Mod
             ItemRow row = view.Row;
             using (ui.Id("stranded:" + row.Key))
             {
-                ui.ItemIconTrimmed(ShownItem(row.Item), ListIconSize * ui.Scale);
+                ui.ItemIconTrimmed(ShownItem(row.Item), ListIconSize * _iconScale * ui.Scale);
                 ui.SameLine();
                 ui.Text(view.Label + " x" + view.CountText);
                 ui.SameLine();
@@ -5380,7 +5396,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         ItemRow row = selected.Row;
         using (ui.Id("selected:" + _selectedKey))
         {
-            ui.ItemIconTrimmed(ShownItem(row.Item), ListIconSize * ui.Scale);
+            ui.ItemIconTrimmed(ShownItem(row.Item), ListIconSize * _iconScale * ui.Scale);
             ItemTooltip(ui, "", row.Item, row.Level, row.Rarity, row.IsGear);
             ui.SameLine();
             if (_selectedSide == Side.Storage)
@@ -5505,7 +5521,7 @@ public sealed class StreamlinedLogisticsMod : Mod
                 ui.NextColumn();
                 DrawFavoriteCheckbox(ui, row, "##favorite");
                 ui.NextColumn();
-                ui.ItemIconTrimmed(ShownItem(row.Item), ListIconSize * ui.Scale);
+                ui.ItemIconTrimmed(ShownItem(row.Item), ListIconSize * _iconScale * ui.Scale);
                 DragFrom(ui, StoredDragKind, section.KeyPrefix, row);
                 ItemTooltip(ui, "", row.Item, row.Level, row.Rarity, row.IsGear);
                 ui.NextColumn();
@@ -5555,7 +5571,7 @@ public sealed class StreamlinedLogisticsMod : Mod
                 ui.NextColumn();
                 DrawFavoriteCheckbox(ui, row, "##favorite");
                 ui.NextColumn();
-                ui.ItemIconTrimmed(ShownItem(row.Item), ListIconSize * ui.Scale);
+                ui.ItemIconTrimmed(ShownItem(row.Item), ListIconSize * _iconScale * ui.Scale);
                 DragFrom(ui, CarriedDragKind, section.KeyPrefix, row);
                 ItemTooltip(ui, "", row.Item, row.Level, row.Rarity, row.IsGear);
                 ui.NextColumn();
@@ -5696,10 +5712,10 @@ public sealed class StreamlinedLogisticsMod : Mod
 
     // A grid's cells are placed by hand, each at its own spot, so that nothing depends on how wide Kiln draws one: an icon that
     // is scrolled out of view is drawn as bare space of another size.
-    private static GridLayout BeginGrid(UiDraw ui)
+    private GridLayout BeginGrid(UiDraw ui)
     {
         UiCursor cursor = ui.Cursor;
-        float cellSize = GridCellSize * ui.Scale;
+        float cellSize = GridCellSize * _iconScale * ui.Scale;
         float spacing = GridSpacing * ui.Scale;
         int columns = Math.Max(1, (int)((cursor.AvailWidth + spacing) / (cellSize + spacing)));
         return new GridLayout(cursor.X, cursor.Y, cellSize, spacing, columns);
@@ -5736,7 +5752,7 @@ public sealed class StreamlinedLogisticsMod : Mod
             DragFrom(ui, dragKind, sectionKey, row);
             ItemTooltip(ui, view.GridTooltip, row.Item, row.Level, row.Rarity, row.IsGear);
 
-            float iconSize = Math.Min(grid.CellSize - 2 * margin, MaxGridIconPixels);
+            float iconSize = Math.Min(grid.CellSize - 2 * margin, MaxGridIconPixels * Math.Max(1f, _iconScale));
             ui.SetCursor(cellX + (grid.CellSize - iconSize) / 2, cellY + (grid.CellSize - iconSize) / 2);
             ui.ItemIconTrimmed(ShownItem(row.Item), iconSize);
 
@@ -6044,7 +6060,7 @@ public sealed class StreamlinedLogisticsMod : Mod
                 {
                     bool isIn = (view.Row.Categories & category.Bit) != 0;
                     bool ticked = isIn;
-                    ui.ItemIconTrimmed(ShownItem(view.Row.Item), 20 * ui.Scale);
+                    ui.ItemIconTrimmed(ShownItem(view.Row.Item), 20 * _iconScale * ui.Scale);
                     ui.SameLine();
                     if (ui.Checkbox(view.Row.Name + "##in", ref ticked) && ticked != isIn)
                     {

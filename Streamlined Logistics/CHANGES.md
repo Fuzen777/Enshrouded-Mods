@@ -7,6 +7,13 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` copies it to `<game>\kiln\mods\streamlined-logistics`, where Kiln loads it as a drop-in (game closed).
 
 
+## 1.3.2
+
+- **Icon Size** (Nexus request, 7 Dec 2026: "UI options, e.g. change icon size, change font typeface and size, scale overall size"). New setting **Icon Size (%)** (`iconSizePercent`, 50 to 200, default 100), in the Settings tab under a new **Display** heading and on Kiln's mod page. It scales the list icons (30 px), the grid cells (58 px) and the Choose Items icons; the grid icon's 64-pixel cap grows with it above 100 % (larger cells show fewer icons at once, so Kiln's icon cache still holds a screenful). A value being dragged shows at once. Overall size and text size are left to Kiln's own **Size** and **Text Size** (Settings > Kiln), which SL already follows; a font choice was judged not worth it for one mod.
+
+> [!warning]
+> Not yet seen in game.
+
 ## 1.3.1
 
 - **Outline Through Walls is in the Settings tab** (the user, 7 Dec 2026: the changelog names it but it can't be found in game). 1.2.4 added the setting to the config file only; the Settings tab draws its rows by hand, so it never showed. It is now under Highlight, after Highlight Time.
