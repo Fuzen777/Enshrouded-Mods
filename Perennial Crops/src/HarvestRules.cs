@@ -25,6 +25,20 @@ public static class HarvestRules
         return anyCrop || string.Equals(harvested, candidate, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A planted plant harvested with a hit (tree, bush, Aloe, cactus) around the one a player harvested is hit too when its ripe stage is one area
+    /// harvest hits, it is not a tree or Fell Trees is on, and, unless Harvest Any Crop is on, it is of the same kind (the same ripe stage template).
+    /// <paramref name="hitStages"/>: ripe stage template name to true for a tree.
+    /// </summary>
+    public static bool TakesHit(string? harvested, string? candidate, IReadOnlyDictionary<string, bool> hitStages, bool anyCrop, bool fellTrees)
+    {
+        if (string.IsNullOrEmpty(harvested) || string.IsNullOrEmpty(candidate) || !hitStages.TryGetValue(candidate, out bool tree) || tree && !fellTrees)
+        {
+            return false;
+        }
+        return anyCrop || string.Equals(harvested, candidate, StringComparison.Ordinal);
+    }
+
     /// <summary>The area setting as used: 1 to 100 m, the default when it isn't a number.</summary>
     public static double AreaMeters(double configured)
     {

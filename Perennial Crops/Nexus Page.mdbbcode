@@ -1,0 +1,95 @@
+---
+bbcodeFormat: nexus
+---
+<div style="text-align: center">
+
+# <span style="color: #8bc34a">Perennial Crops</span>
+
+</div>
+<div style="text-align: center">
+
+*<span style="color: #8bc34a">Planted it once.</span>*
+*<span style="color: #8bc34a">That should be enough.</span>*
+
+</div>
+
+<div style="text-align: center">
+
+*The source code for all my Enshrouded mods is available on [**GitHub**](https://github.com/Fuzen777/Enshrouded-Mods) (MIT)*
+
+</div>
+
+---
+
+Perennial Crops is my **Kiln** replacement for [Eternal Harvest](https://www.nexusmods.com/enshrouded/mods/287). Eternal Harvest worked decently well, but it didn’t play nice with other mods, so I kept having to patch it (or them) to get along, and being closed source didn’t make that any easier. This one does the same job through Kiln, and its source is open.
+
+Every planted crop keeps producing after you harvest it, the way bananas, coconuts and coffee already do in vanilla  harvest it, wait for it to regrow, harvest it again. No more replanting the whole field every time.
+
+---
+
+## Features
+
+### Perennial Crops
+
+- Every one-shot crop you plant becomes perennial and gives its full harvest each time it regrows.
+- The game’s own perennials (banana, coconut, coffee, date palm, hazelnut) use the same regrowth time as the rest.
+- **Hide While Regrowing** (on by default) - a harvested crop shows no produce until it has some again, so you can tell which ones are ready.
+- **Growth Time** and **Regrowth Time** - 10 minutes each by default. Growth Time only applies with **Sync Growth Time** on; off, everything grows at the game’s own pace.
+
+These settings are read when the game starts, so a change applies at the next start. The window says so.
+
+### Area Harvest
+
+The vanilla game makes you harvest every plant one by one, and Area Harvest left out a fair share of crops (trees, mushrooms…), so Perennial Crops has its own. Harvest one crop by hand and the ripe ones of the same kind around it get harvested too, in a 30 m square by default.
+
+- **Harvest Any Crop** - takes every ripe crop in the square, whatever its kind.
+- **Harvest Area Size** - from 1 to 100 m.
+
+It only works in a world you host.
+
+### Hit Plants and Fell Trees
+
+*<span style="color: #7a8291">Both are experimental  I haven’t tested them in game yet, so please report if anything misbehaves.</span>*
+
+- **Hit Plants** (on by default) - harvesting a planted Aloe, cactus, yucca, bush or bamboo with a hit also hits the grown ones of the same kind around it.
+- **Fell Trees** (off by default) - felling a planted tree also fells the grown planted trees of the same kind around it.
+
+Both only take plants you planted, in the same square as Area Harvest.
+
+### Settings
+
+**Shift + F6** opens the settings window. The key can be changed in the Keys tab of Kiln’s menu.
+
+---
+
+## Technical
+
+### Requirements
+
+- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.32.17 or newer**.
+
+### Installation
+
+1. Close the game.
+2. Add the archive through Kiln.
+3. Start the game.
+
+Coming from Eternal Harvest  turn it off first. Its ripe crops in your save come back as the game’s own.
+
+### Compatibility
+
+Every player joining your world needs Kiln and this mod. Area harvest, Hit Plants and Fell Trees only run in a world you host.
+
+*<span style="color: #7a8291">I tested it in single-player.</span>*
+
+### Known Limitations
+
+- Artichokes stay one-shot  their harvest is random, and a regrowing crop can only give a fixed one.
+- Some crops share their ripe stage with the wild plant (cattails, reed, pumpkin, yellow fog mushroom, the wetland and Albaneve crops), so wild ones of those kinds regrow as well instead of disappearing. This is a Kiln limitation  a private copy for planted crops needs Kiln to support it first.
+
+---
+
+## Credits
+
+- Eternal Harvest, for the idea.
+- The Kiln team, for the loader.

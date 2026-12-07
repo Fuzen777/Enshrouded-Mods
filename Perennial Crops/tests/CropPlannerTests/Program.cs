@@ -85,6 +85,21 @@ Check(plan.GrowthOnly == 20, $"20 growth only: 19 felled or chopped, artichoke's
 Check(plan.Skipped == 0, $"nothing skipped (got {plan.Skipped}): " + string.Join(" | ", plan.Report.Where(l => l.StartsWith("SKIPPED", StringComparison.Ordinal))));
 Check(plan.Report.Any(l => l.Contains("T7_Plant_Growth_Artichoke", StringComparison.Ordinal) && l.Contains("stays one-shot", StringComparison.Ordinal)), "artichoke stays one-shot");
 
+// Plants harvested with a hit: the 19 felled or chopped, 13 of them trees. Never the perennials (their ripe stage has a MiningNode next to the refill).
+Check(plan.HitRoots.Count == 19, $"19 planted plants harvested with a hit (got {plan.HitRoots.Count}): {string.Join(", ", plan.HitRoots.Keys)}");
+Check(plan.HitStages.Count(s => s.Value) == 13, $"13 of them trees (got {plan.HitStages.Count(s => s.Value)})");
+Check(plan.HitRoots.GetValueOrDefault("T4_Plant_Growth_Aloe") == "Scatter_Loot_Steppes_Above_Aloe_01_c_harvest" && !plan.HitStages["Scatter_Loot_Steppes_Above_Aloe_01_c_harvest"],
+    "aloe: hit at its ripe stage, not a tree");
+Check(plan.HitStages.GetValueOrDefault("Scatter_Loot_Grassland_Above_Tree_01_d"), "greenhill tree 01: a tree");
+Check(!plan.HitStages.Keys.Any(plan.PerennialStages.Contains), "no perennial ripe stage is hit");
+Check(!plan.HitRoots.ContainsKey("T7_Plant_Growth_Artichoke") && !plan.HitRoots.ContainsKey("T7_Plant_Growth_Cabbage"), "artichoke and cabbage are never hit");
+var hitStages = new Dictionary<string, bool> { ["aloe"] = false, ["tree"] = true, ["cactus"] = false };
+Check(HarvestRules.TakesHit("aloe", "aloe", hitStages, false, false), "hit: same kind taken");
+Check(!HarvestRules.TakesHit("aloe", "cactus", hitStages, false, false) && HarvestRules.TakesHit("aloe", "cactus", hitStages, true, false), "hit: another kind only with Harvest Any Crop");
+Check(!HarvestRules.TakesHit("tree", "tree", hitStages, false, false) && HarvestRules.TakesHit("tree", "tree", hitStages, false, true), "hit: trees only with Fell Trees");
+Check(!HarvestRules.TakesHit("aloe", "tree", hitStages, true, false), "hit: Harvest Any Crop takes no tree without Fell Trees");
+Check(!HarvestRules.TakesHit("aloe", "tomato", hitStages, true, true), "hit: a crop picked with E is never hit");
+
 TemplatePatch Stage(string name) => plan.Patches.Single(p => p.TemplateName == name);
 List<ItemAssignment> ItemsOf(string name) => plan.Items.Where(i => i.TemplateName == name).OrderBy(i => i.Slot).ToList();
 

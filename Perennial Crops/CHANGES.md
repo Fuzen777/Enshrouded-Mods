@@ -54,3 +54,15 @@ The 64 planted growth roots of game build 26430625: 5 perennials, 40 one-shot cr
 ## 1.0.3
 
 - Works again after Enshrouded Patch #2 (game 1.0.2.0, client 27063612, Kiln 0.2.0-dev.32.10). The patch removed `ClientInteractionLock` from the five perennials' ripe stages (and from locked doors), so 1.0.2 stopped at boot (`the game's perennial Scatter_Loot_DeepWoods_Hazelnut_d_nuts_harvest_Playerplanted_Refill has no ClientInteractionLock any more`) and Kiln skipped the mod. `ClientInteractionLock` is now copied from the hazelnut bush only when the hazelnut still has it (older game builds); the other refill parts are still required. Patch #2 also replaced the cabbage pickup's `PickupItem` with `RuntimePickupItem` (a numeric `itemId`), which made cabbage stay one-shot; the planner now resolves that id to the item (FNV-1a-32 of each item's GUID, from Kiln's `names:resources/keen::ItemInfo` list).
+
+---
+
+## 1.0.4 (not uploaded)
+
+- **Hit Plants and Fell Trees** (Kiln's `Harvesting.Hit`, since 0.2.0-dev.32.17): harvesting a planted plant with a hit (Aloe, cactus, yucca, bush, bamboo: 6 plants and bushes) also hits the ripe planted ones of the same kind in the area harvest square, and with **Fell Trees** (off by default) felling a planted tree also fells the grown planted trees around it (13 trees). The mod spots the harvest from the pickup of its drops (`ItemPickupEvent` from a planted ripe stage), then sends up to 8 hits per step; the drops of its own hits set off nothing more. Settings `hitPlants` (on) and `fellTrees` (off) in `perennial-crops-server.json` and the Shift+F6 window. 1.0.4-dev.1 carried a probe that logged players' hits and pickups.
+
+---
+
+## 1.1.0
+
+- **First Nexus upload** (asked 6 Dec 2026): 1.0.4 without the probe logging (and the Kiln.Combat reference it needed). The user tested the mod in game; Hit Plants and Fell Trees were not (kiln.log shows neither ran), so by the user's choice they are labelled **(Experimental)** in the window and the config comments, and the Nexus page says so. `Changelog.mdbbcode` and `Nexus Page.mdbbcode` are new, symlinked into `Dist`.

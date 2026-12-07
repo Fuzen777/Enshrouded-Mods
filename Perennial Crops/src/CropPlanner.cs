@@ -52,6 +52,13 @@ public sealed class CropPlan
     /// <summary>The ripe stages that refill (made perennial or already perennial), by template name: what area harvest takes.</summary>
     public List<string> PerennialStages { get; } = new List<string>();
 
+    /// <summary>The planted plants harvested with a hit (trees, bushes, Aloe, cactus): growth root name to the ripe stage's template name, what area
+    /// harvest hits with Kiln's Harvesting.Hit.</summary>
+    public SortedDictionary<string, string> HitRoots { get; } = new SortedDictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>The ripe stages of <see cref="HitRoots"/>, by template name: true for a tree (felled), false for a plant or bush.</summary>
+    public SortedDictionary<string, bool> HitStages { get; } = new SortedDictionary<string, bool>(StringComparer.Ordinal);
+
     public int GrowthRoots { get; set; }
 
     public int MadePerennial { get; set; }
@@ -105,6 +112,7 @@ public static class CropPlanner
     public static readonly string[] EmptyToggleParts = { "ClientToggle", "ClientToggleState", "InventoryEmptyState" };
 
     private static readonly Regex GrowthRootName = new Regex(@"^T\d+_Plant_", RegexOptions.CultureInvariant);
+    private static readonly Regex TreeName = new Regex("Tree|Pine|Laurel|Licuala|Mangrove", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
     private static readonly Regex KeyUnsafe = new Regex("[^a-z0-9_.-]+", RegexOptions.CultureInvariant);
 
     /// <param name="growthSeconds">The growth time of every planted growth root; null keeps the game's own growth times.</param>
@@ -213,6 +221,10 @@ public static class CropPlanner
             string stageName = stage.Value.TryGetProperty("name", out JsonElement sn) ? sn.GetString() ?? stageGuid.ToString()! : stageGuid.ToString()!;
             if (!patchedStages.Add(stage.ResourceId))
             {
+                if (plan.HitStages.ContainsKey(stageName))
+                {
+                    plan.HitRoots[rootName] = stageName;
+                }
                 plan.Report.Add($"PLANT {rootName}: {timing}; ripe stage {stageName} already changed for another plant");
                 continue;
             }
@@ -232,7 +244,15 @@ public static class CropPlanner
             if (Component(stage.Value, "DestroyOnLoot") == null)
             {
                 plan.GrowthOnly++;
-                plan.Report.Add($"PLANT {rootName}: {timing}; not looted (felled or chopped), growth time only");
+                string hit = "";
+                if (IsHitStage(stage.Value))
+                {
+                    bool tree = IsTree(rootName);
+                    plan.HitRoots[rootName] = stageName;
+                    plan.HitStages[stageName] = tree;
+                    hit = tree ? "; area harvest fells it (a tree)" : "; area harvest hits it";
+                }
+                plan.Report.Add($"PLANT {rootName}: {timing}; not looted (felled or chopped), growth time only{hit}");
                 continue;
             }
 
@@ -280,6 +300,17 @@ public static class CropPlanner
         }
         return plan;
     }
+
+    /// <summary>A ripe stage a harvesting hit takes: one of the game's resource nodes (MiningNode) that is not gathered by hand with E. The game's
+    /// perennials have a MiningNode too, next to their refill: a hit there would chop the plant, so they are never hit.</summary>
+    public static bool IsHitStage(JsonElement stage)
+    {
+        return Component(stage, "MiningNode") != null && Component(stage, Refill) == null && Component(stage, "DestroyOnLoot") == null
+            && Component(stage, "InteractionOfferRuntime") == null && Component(stage, "ClientInteractionOffer") == null;
+    }
+
+    /// <summary>Trees are felled by a hit (the tree falls): area harvest takes them only with Fell Trees on.</summary>
+    public static bool IsTree(string rootName) => TreeName.IsMatch(rootName);
 
     /// <summary>What one harvest of a one-shot crop gives: its default inventory (every stack certain, the highest count), or its single pickup drop.</summary>
     public static List<(Guid Item, long Count)> Harvest(Func<string, GameRecord?> read, JsonElement stage, Func<uint, Guid?>? itemsByRuntimeId = null)

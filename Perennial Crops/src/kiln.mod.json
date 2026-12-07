@@ -1,12 +1,12 @@
 {
   "id": "perennial-crops",
   "name": "Perennial Crops",
-  "version": "1.0.3",
-  "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one by hand also harvests the ripe ones of the same kind around it. Shift+F6 opens the settings.",
+  "version": "1.1.0",
+  "description": "Planted crops keep producing after harvest, the way the game's own banana, coconut and coffee do, with one regrowth time and an optional shared growth time. Harvesting one also harvests the ripe ones of the same kind around it, planted trees and bushes included. Shift+F6 opens the settings.",
   "authors": [
     "Fuzen777"
   ],
-  "apiVersion": "0.2.17",
+  "apiVersion": "0.2.45",
   "side": "both",
   "clients": "mod",
   "boot": true,

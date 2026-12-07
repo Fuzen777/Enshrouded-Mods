@@ -49,6 +49,14 @@ public sealed class HarvestSettings
     [Comment("Harvest Any Crop. Area harvest takes every ripe perennial crop around, whatever its kind.")]
     public bool HarvestAnyCrop { get; set; } = false;
 
+    [ConfigKey("hitPlants")]
+    [Comment("Hit Plants (Experimental). Harvesting a planted Aloe, cactus, yucca, bush or bamboo with a hit also hits the ripe ones of the same kind around it.")]
+    public bool HitPlants { get; set; } = true;
+
+    [ConfigKey("fellTrees")]
+    [Comment("Fell Trees (Experimental). Felling a planted tree also fells the grown planted trees of the same kind around it.")]
+    public bool FellTrees { get; set; } = false;
+
     [ConfigKey("areaSizeMeters")]
     [Comment("Harvest Area Size (m). Side length of the square around the crop you harvest.")]
     [Range(HarvestRules.MinAreaMeters, HarvestRules.MaxAreaMeters, 1)]
