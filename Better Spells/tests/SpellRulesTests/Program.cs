@@ -78,7 +78,7 @@ Check(SpellRules.ShapeKey(1744623269, 2) != SpellRules.ShapeKey(1744623269, 2.25
 Check(SpellRules.Same(2.6, 2.5999999046325684) && !SpellRules.Same(2.6, 2.61), "a float32 and its double are the same value, 2.6 and 2.61 are not");
 
 // The settings: 220, each once, in a known group, and the settings file's entries agree with the list.
-Check(SpellCatalog.Settings.Count == 342, $"there are 342 settings (found {SpellCatalog.Settings.Count})");
+Check(SpellCatalog.Settings.Count == 346, $"there are 346 settings (found {SpellCatalog.Settings.Count})");
 Check(SpellCatalog.Settings.Select(setting => setting.Key).Distinct().Count() == SpellCatalog.Settings.Count, "no setting key is listed twice");
 Check(SpellCatalog.Settings.All(setting => SpellCatalog.Groups.Contains(setting.Group)), "every setting is in a group of the settings page");
 var fileDefaults = new SpellSettings();
@@ -118,7 +118,7 @@ foreach (string key in SpellCatalog.DurationSpells.Select(spell => spell.Setting
 
 // The settings window shows every setting on exactly one card, in the sections the user chose, and each card's labels are its own.
 List<string> windowKeys = SpellCatalog.WindowSpells.Concat(SpellCatalog.GemWindowSpells).Concat(SpellCatalog.SkillWindowSpells).SelectMany(spell => spell.Lines.Select(line => line.Key)).ToList();
-Check(windowKeys.Count == SpellCatalog.Settings.Count && windowKeys.Distinct().Count() == windowKeys.Count, $"the window's three tabs have each of the 342 settings once ({windowKeys.Count} lines, {windowKeys.Distinct().Count()} different)");
+Check(windowKeys.Count == SpellCatalog.Settings.Count && windowKeys.Distinct().Count() == windowKeys.Count, $"the window's three tabs have each of the 346 settings once ({windowKeys.Count} lines, {windowKeys.Distinct().Count()} different)");
 Check(SpellCatalog.Settings.All(setting => windowKeys.Contains(setting.Key)), "no setting is missing from the window");
 Check(string.Join(", ", SpellCatalog.WindowSections.Select(section => section.Name)) == "General, Fire, Ice, Lightning, Shroud, Summons, Others, Items", "the sections are General, Fire, Ice, Lightning, Shroud, Summons, Others, Items");
 Check(SpellCatalog.WindowSpells.Where(spell => spell.IconItem != null).All(spell => spell.Lines[0].Key == SpellCatalog.CostKey(spell.Spell)), "every spell's card starts with its Mana Cost");
@@ -162,7 +162,14 @@ Check(SpellCatalog.GemStats.Where(stat => stat.Kind == GemStatKind.LevelBonus).A
 Check(SpellCatalog.GemStats.Where(stat => stat.Kind == GemStatKind.SetValue).All(stat => !double.IsNaN(stat.Minimum) && !double.IsNaN(stat.Maximum) && !double.IsNaN(stat.Step) && !double.IsNaN(stat.Default)), "each Set Value stat has its range and default");
 Check(SpellCatalog.Settings.Where(setting => setting.Group == SpellCatalog.GroupGemStats).All(setting => SpellCatalog.GeneralKeyFor(setting) == null), "gem stats have no General multiplier");
 // Skills (1.2.2): a tab of their own, a card per skill, rows of at most 6 skills under their class.
-Check(SpellCatalog.SkillStats.Count == 99 && SpellCatalog.SkillStats.Select(stat => stat.Key).Distinct().Count() == 99, "99 skill stats, no key twice");
+Check(SpellCatalog.SkillStats.Count == 103 && SpellCatalog.SkillStats.Select(stat => stat.Key).Distinct().Count() == 103, "103 skill stats, no key twice");
+// Patch #2's bow skills (1.5.3): numbers outside their nodes, a chance never above 100%.
+SkillStat multiShot = SpellCatalog.SkillStats.Single(stat => stat.Skill == "Multi Shot");
+Check(multiShot.Route == SkillRoute.SequenceChance && multiShot.Key == "multiShotSkillChanceMultiplier" && multiShot.Nodes.All(SpellCatalog.SkillNodeGuids.ContainsKey), "Multi Shot's chance is in the bow's shoot sequences");
+Check(SpellRules.Same(multiShot.Multiplied(0.2, 2), 0.4) && SpellRules.Same(multiShot.Multiplied(0.2, 10), 1.0), "a chance multiplier stops at 100%");
+SkillStat echoDamage = SpellCatalog.SkillStats.Single(stat => stat.Skill == "Echoing Explosives" && stat.Label == "Damage");
+Check(echoDamage.Route == SkillRoute.TemplateConfig && SpellRules.Same(echoDamage.Multiplied(0.5, 4), 2.0), "Echoing Explosives' damage is not capped");
+Check(SpellCatalog.SkillStats.Where(stat => stat.Route != SkillRoute.NodeConfig).All(stat => stat.Targets is { Length: > 0 } && stat.GameValue > 0 && SpellCatalog.GroupOf(stat.Key) == null), "the bow skills' stats have targets, a game value and no group");
 Check(string.Join(", ", SpellCatalog.SkillSections.Select(section => section.Name)) == "Groups, Attributes, Warrior, Ranger, Mage, Neutral", "the Skills tab's list: the groups, then the classes");
 Check(SpellCatalog.SkillGroups.Count == 8 && SpellCatalog.SkillGroups.All(group => group.Members.Length >= 2), "8 skill groups, each of at least 2 stats");
 Check(SpellCatalog.SkillGroups.SelectMany(group => group.Members).Distinct().Count() == SpellCatalog.SkillGroups.Sum(group => group.Members.Length), "no stat is in two groups");

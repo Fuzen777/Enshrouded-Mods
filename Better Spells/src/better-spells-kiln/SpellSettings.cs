@@ -1338,6 +1338,26 @@ public sealed class SpellSettings
     [Range(SpellRules.MinSkillMultiplier, SpellRules.MaxSkillMultiplier, SpellRules.SkillMultiplierStep)]
     public double SwiftshotSustenanceSkillChanceMultiplier { get; set; } = 1;
 
+    [ConfigKey("multiShotSkillChanceMultiplier")]
+    [Comment("Multi Shot Chance. Multiplies the game's 20% for a Flurry of Arrows. Never above 100%. Applies to the next shots, no reload needed. Step 0.05.")]
+    [Range(SpellRules.MinSkillMultiplier, SpellRules.MaxSkillMultiplier, SpellRules.SkillMultiplierStep)]
+    public double MultiShotSkillChanceMultiplier { get; set; } = 1;
+
+    [ConfigKey("multiShotSpreadSkillChanceMultiplier")]
+    [Comment("Multi Shot Spread Chance. Multiplies the game's 25% for an extra arrow in a Flurry. Never above 100%. Applies to the next shots, no reload needed. Step 0.05.")]
+    [Range(SpellRules.MinSkillMultiplier, SpellRules.MaxSkillMultiplier, SpellRules.SkillMultiplierStep)]
+    public double MultiShotSpreadSkillChanceMultiplier { get; set; } = 1;
+
+    [ConfigKey("echoingExplosivesSkillChanceMultiplier")]
+    [Comment("Echoing Explosives Chance. Multiplies the game's 40% per enemy hit. Never above 100%. Applies to the next shots, no reload needed. Step 0.05.")]
+    [Range(SpellRules.MinSkillMultiplier, SpellRules.MaxSkillMultiplier, SpellRules.SkillMultiplierStep)]
+    public double EchoingExplosivesSkillChanceMultiplier { get; set; } = 1;
+
+    [ConfigKey("echoingExplosivesSkillDamageMultiplier")]
+    [Comment("Echoing Explosives Damage. Multiplies the game's 50% of the arrow's explosion. Applies to the next shots, no reload needed. Step 0.05.")]
+    [Range(SpellRules.MinSkillMultiplier, SpellRules.MaxSkillMultiplier, SpellRules.SkillMultiplierStep)]
+    public double EchoingExplosivesSkillDamageMultiplier { get; set; } = 1;
+
     [ConfigKey("arachnoidSkillCostReductionMultiplier")]
     [Comment("Arachnoid Cost Reduction. Multiplies what the skill gives at every level (game: 20% per level). Applies after returning to the main menu and loading the world again. Step 0.05.")]
     [Range(SpellRules.MinSkillMultiplier, SpellRules.MaxSkillMultiplier, SpellRules.SkillMultiplierStep)]

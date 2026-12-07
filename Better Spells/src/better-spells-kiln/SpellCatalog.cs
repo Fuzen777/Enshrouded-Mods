@@ -188,13 +188,35 @@ public enum SkillUnit
 }
 
 /// <summary>
+/// Where a skill stat's number lives (1.5.3). Most skills keep theirs in their SkillTreeResource node's configs; the bow skills of
+/// Patch #2 keep theirs elsewhere, written in their descriptions as plain numbers.
+/// </summary>
+public enum SkillRoute
+{
+    /// <summary>The node's `configValues` (Configs).</summary>
+    NodeConfig,
+    /// <summary>The `chance` of the skill's spawn events in the bow's shoot sequences (Targets): the events that need one of the
+    /// skill's nodes and whose game chance is GameValue (Multi Shot's 20%, Multi Shot Spread's 25%).</summary>
+    SequenceChance,
+    /// <summary>A variable of a script (Targets: program GUIDs, Field: the variable), set as each run starts (Echoing Explosives'
+    /// ChanceValue in the explosive arrow's explosion).</summary>
+    ScriptValue,
+    /// <summary>A config of templates' ImpactConfiguration (Targets: template names, Field: the config path).</summary>
+    TemplateConfig,
+}
+
+/// <summary>
 /// One setting of the Skills tab: the card's section (the skill tree's class), the skill, the line's label, the SkillTreeResource
 /// nodes it changes (one, or every attribute node of an attribute), the configs of each node's `configValues` it changes (one
 /// knob may drive several), how and in what unit. The game copies a node's configs into the skill's effect when the effect
 /// starts (at world load), so a change applies after returning to the main menu and loading the world again.
 /// </summary>
-public sealed record SkillStat(string Section, string Skill, string Label, string[] Nodes, uint[] Configs, SkillStatKind Kind, SkillUnit Unit)
+public sealed record SkillStat(string Section, string Skill, string Label, string[] Nodes, uint[] Configs, SkillStatKind Kind, SkillUnit Unit,
+    SkillRoute Route = SkillRoute.NodeConfig, string[]? Targets = null, string? Field = null, double GameValue = 0)
 {
+    /// <summary>A chance: what it gives never goes above 100%.</summary>
+    public bool IsChance => Label == "Chance";
+
     /// <summary>"Radiant Aura", "Range" is radiantAuraSkillRange.</summary>
     public string BaseKey => SpellCatalog.CamelCase(Skill) + "Skill" + SpellCatalog.PascalCase(Label);
     public string Key => Kind switch
@@ -239,6 +261,13 @@ public sealed record SkillStat(string Section, string Skill, string Label, strin
         {
             yield return new CardLine(Label + " Per Level", PerLevelKey);
         }
+    }
+
+    /// <summary>A Multiply stat's number from the game's: a chance stops at 100%.</summary>
+    public double Multiplied(double game, double multiplier)
+    {
+        double value = SpellRules.Multiplied(game, multiplier);
+        return IsChance ? Math.Min(1.0, value) : value;
     }
 }
 
@@ -572,6 +601,15 @@ public static class SpellCatalog
         new SkillStat("Ranger", "Puncture", "Damage", new[] { "0xd28c86aa" }, new[] { 0x0a0c87e7u }, SkillStatKind.Multiply, SkillUnit.Share),
         new SkillStat("Ranger", "Barrage", "Chance", new[] { "0x148d951c" }, new[] { 0xde1695c2u }, SkillStatKind.Multiply, SkillUnit.Share),
         new SkillStat("Ranger", "Survival Instinct", "Shroud Time", new[] { "0x516969f0" }, new[] { 0xf99ee229u }, SkillStatKind.Multiply, SkillUnit.Whole),
+        // Patch #2's bow skills (1.5.3): numbers outside their nodes, see SkillRoute.
+        new SkillStat("Ranger", "Multi Shot", "Chance", new[] { MultiShotNode, MultiShotTriggerNode }, Array.Empty<uint>(), SkillStatKind.Multiply, SkillUnit.Share,
+            SkillRoute.SequenceChance, new[] { BowShootSequence, StrongShotBowSequence }, null, 0.2),
+        new SkillStat("Ranger", "Multi Shot Spread", "Chance", new[] { MultiShotSpreadNode, MultiShotTriggerNode }, Array.Empty<uint>(), SkillStatKind.Multiply, SkillUnit.Share,
+            SkillRoute.SequenceChance, new[] { BowShootSequence, StrongShotBowSequence }, null, 0.25),
+        new SkillStat("Ranger", "Echoing Explosives", "Chance", new[] { EchoingExplosivesNode }, Array.Empty<uint>(), SkillStatKind.Multiply, SkillUnit.Share,
+            SkillRoute.ScriptValue, new[] { ExplosiveArrowProgram }, "ChanceValue", 0.4),
+        new SkillStat("Ranger", "Echoing Explosives", "Damage", new[] { EchoingExplosivesNode }, Array.Empty<uint>(), SkillStatKind.Multiply, SkillUnit.Share,
+            SkillRoute.TemplateConfig, new[] { EchoingExplosionTemplate }, "ImpactConfiguration.configValues.0x854ea8fa", 0.5),
         new SkillStat("Mage", "Healing Revive", "Health", new[] { "0xab7e8921" }, new[] { 0x0a0c87e7u }, SkillStatKind.Multiply, SkillUnit.Share),
         new SkillStat("Mage", "Mage Apprentice", "Damage", new[] { "0xbcc2af54" }, new[] { 0x0a0c87e7u }, SkillStatKind.Multiply, SkillUnit.Share),
         new SkillStat("Mage", "Arsonist", "Damage", new[] { "0x6a03aac2" }, new[] { 0x0a0c87e7u, 0x41f97f36u, 0x9fa40585u }, SkillStatKind.Multiply, SkillUnit.Share),
@@ -660,6 +698,10 @@ public static class SpellCatalog
         new SkillInfo("Eagle's Bane", "0x7a7c0ac5", 4220795372u, 583932783u, null, 3, new SkillTextConfig[] { new SkillTextConfig(0x0a0c87e7u, SkillTextFormat.Percent, SkillTextSource.Level) }, 0u),
         new SkillInfo("Skill Shot", "0x5beee72c", 3225554412u, 2852613187u, null, 3, new SkillTextConfig[] { new SkillTextConfig(0x0a0c87e7u, SkillTextFormat.Percent, SkillTextSource.Level) }, 0u),
         new SkillInfo("Swiftshot Sustenance", "0x48d94229", 1805093420u, 704533554u, null, 3, new SkillTextConfig[] { new SkillTextConfig(0xde1695c2u, SkillTextFormat.Percent, SkillTextSource.Level) }, 0u),
+        // Patch #2 (game build 27063612): their descriptions write the numbers out, no %k.
+        new SkillInfo("Multi Shot", MultiShotNode, 1622641794u, 1397250135u, "51e26609-32aa-4b4e-97ec-ff62140cdeb8", 0, Array.Empty<SkillTextConfig>(), 0u),
+        new SkillInfo("Multi Shot Spread", MultiShotSpreadNode, 2451252424u, 316629291u, null, 0, Array.Empty<SkillTextConfig>(), 0u),
+        new SkillInfo("Echoing Explosives", EchoingExplosivesNode, 934020680u, 4195561418u, null, 0, Array.Empty<SkillTextConfig>(), 0u),
         new SkillInfo("Arachnoid", "0xf6d40426", 4249277756u, 75197992u, null, 3, new SkillTextConfig[] { new SkillTextConfig(0x0a0c87e7u, SkillTextFormat.Percent, SkillTextSource.Level) }, 0u),
         new SkillInfo("Dagger Mastery", "0x2de81b98", 524055565u, 679425180u, null, 3, new SkillTextConfig[] { new SkillTextConfig(0x0a0c87e7u, SkillTextFormat.Percent, SkillTextSource.Level) }, 0u),
         new SkillInfo("Cutthroat", "0x5e97f26e", 3581243624u, 3329142594u, null, 3, new SkillTextConfig[] { new SkillTextConfig(0x0a0c87e7u, SkillTextFormat.Percent, SkillTextSource.Level) }, 0u),
@@ -723,7 +765,7 @@ public static class SpellCatalog
     public static readonly IReadOnlyList<SkillGroup> SkillGroups = new[]
     {
         new SkillGroup("Stats", SkillStats.Where(stat => stat.Kind == SkillStatKind.FlatAdd).Select(stat => stat.Key).ToArray(), true),
-        new SkillGroup("Damage Bonuses", SkillStats.Where(stat => stat.Label == "Damage" && stat.Skill is not ("Bash" or "Radiant Aura" or "Mason" or "Lumberjack" or "Prospector")).Select(stat => stat.Key).ToArray(), false),
+        new SkillGroup("Damage Bonuses", SkillStats.Where(stat => stat.Label == "Damage" && stat.Skill is not ("Bash" or "Radiant Aura" or "Mason" or "Lumberjack" or "Prospector" or "Echoing Explosives")).Select(stat => stat.Key).ToArray(), false),
         new SkillGroup("Terrain Damage", new[] { SkillKey("Mason", "Damage"), SkillKey("Lumberjack", "Damage"), SkillKey("Prospector", "Damage") }, false),
         new SkillGroup("Critical Chance", new[] { SkillKey("Wizard", "Critical Chance"), SkillKey("Sniper", "Critical Chance"), SkillKey("Veteran", "Critical Chance"), SkillKey("Fatal Precision", "Critical Chance") }, false),
         new SkillGroup("Resistances", SkillStats.Where(stat => stat.Label == "Resistance").Select(stat => stat.Key).ToArray(), false),
@@ -731,6 +773,27 @@ public static class SpellCatalog
         new SkillGroup("Mana and Stamina Gains", new[] { SkillKey("Blessed Arrows", "Mana"), SkillKey("Soul Leech", "Mana"), SkillKey("Arcane Deflection", "Mana"), SkillKey("Vitality Surge", "Stamina"), SkillKey("Vigorous Deflection", "Stamina") }, false),
         new SkillGroup("Healing", new[] { SkillKey("Healer", "Healing"), SkillKey("Battle Heal", "Healing"), SkillKey("Healing Revive", "Health") }, false),
     };
+
+    // Patch #2's bow skills (1.5.3, game build 27063612). Multi Shot's Flurry of Arrows and Multi Shot Spread's extra arrow are spawn
+    // events of the bow's shoot sequences, each needing one of these nodes (Multi Shot Trigger: the same events for special arrows).
+    public const string MultiShotNode = "0xbd804792";
+    public const string MultiShotSpreadNode = "0xb66eb956";
+    public const string MultiShotTriggerNode = "0xb5331fa3";
+    public const string EchoingExplosivesNode = "0x1fa44932";
+    /// <summary>The nodes' GUIDs as a sequence event's requiredSkill has them (FNV-1a of the GUID's bytes is the node id).</summary>
+    public static readonly IReadOnlyDictionary<string, Guid> SkillNodeGuids = new Dictionary<string, Guid>(StringComparer.Ordinal)
+    {
+        [MultiShotNode] = Guid.Parse("036fd20e-45cf-4b3a-ac28-3345cf304229"),
+        [MultiShotSpreadNode] = Guid.Parse("c406e9b4-0779-4e88-9cc1-145ade604dee"),
+        [MultiShotTriggerNode] = Guid.Parse("e15d21c2-3dcd-4e39-bd70-f919fada824f"),
+    };
+    // Constants, not an array: SkillStats is set up before the fields below it.
+    public const string BowShootSequence = "Attack_Player_Ranged_Bow_Shoot";
+    public const string StrongShotBowSequence = "Attack_Player_SpecialAbility_Strong_Shot_Bow";
+    /// <summary>The explosive arrow's explosion script: its ChanceValue (0.4) is Echoing Explosives' chance.</summary>
+    public const string ExplosiveArrowProgram = "bddf8631-6be9-462e-b1d1-f35e03cc18ad";
+    /// <summary>Echoing Explosives' secondary explosion: its AttackMod config (0.5) is the share of the arrow's damage it deals.</summary>
+    public const string EchoingExplosionTemplate = "Explosion_Player_Arrow_Explosive_SKILL_Secondary_ChainReaction";
 
     public const string SkeletonsPerCastKey = "skeletonsPerCast";
     public const string TotemsPerCastKey = "totemsPerCast";

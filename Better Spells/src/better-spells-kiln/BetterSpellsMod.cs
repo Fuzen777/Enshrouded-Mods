@@ -31,6 +31,10 @@ public sealed partial class BetterSpellsMod : Mod
     // The gem programs that spawn a summon (Gem of Skulls, the three Necromancy gems): only these wait for OnImpactStarting.
     private static readonly uint[] SyncPrograms = SpellCatalog.GemStats.Where(stat => stat.Program != null)
         .Select(stat => Abilities.IdOf(Guid.Parse(stat.Program!))).Distinct().ToArray();
+    // The scripts whose variables a skill stat sets as each run starts (Echoing Explosives' chance, 1.5.3): these wait for
+    // OnImpactStarting too.
+    private static readonly uint[] SkillScriptPrograms = SpellCatalog.SkillStats.Where(stat => stat.Route == SkillRoute.ScriptValue)
+        .SelectMany(stat => stat.Targets!).Select(program => Abilities.IdOf(Guid.Parse(program))).Distinct().ToArray();
     // Config values an item carries, by config id. Charge Time is the game's own name for the first (its tooltip line); the second keeps
     // the caster locked in the cast (seen in game); the third is RangeTerraforming in the game's scripts, the radius of the ground cursor.
     private const string CursorRangePath = "impactValues.0x5258131e";
@@ -189,6 +193,8 @@ public sealed partial class BetterSpellsMod : Mod
     // Each gem stat's game value and scaleFactor (NaN for none), by setting key, found by Apply for the window's results.
     private volatile Dictionary<string, (double Value, double Scale)> _gemOriginals = new Dictionary<string, (double Value, double Scale)>();
     private IDisposable? _heldPrograms;
+    // Each script variable a skill stat sets (by program id, variable), with the value it gets; empty while every one is at the game's.
+    private volatile Dictionary<(uint Program, string Variable), float> _skillScriptValues = new Dictionary<(uint Program, string Variable), float>();
     // Measured once per frame: a row's height on screen, a line of text's height, the room a control's value gets between its - and +
     // buttons, and the gap beside each button.
     private float _rowHeight;
@@ -228,7 +234,7 @@ public sealed partial class BetterSpellsMod : Mod
         _subscribed = true;
         try
         {
-            _heldPrograms = Abilities.HoldPrograms(SyncPrograms);
+            _heldPrograms = Abilities.HoldPrograms(SyncPrograms.Concat(SkillScriptPrograms).Distinct().ToArray());
         }
         catch (Exception error)
         {
@@ -1959,8 +1965,14 @@ public sealed partial class BetterSpellsMod : Mod
             }
             return entry;
         }
+        var scriptValues = new Dictionary<(uint Program, string Variable), float>();
         foreach (SkillStat stat in SpellCatalog.SkillStats)
         {
+            if (stat.Route != SkillRoute.NodeConfig)
+            {
+                ApplySkillRoute(stat, originals, scriptValues);
+                continue;
+            }
             SettingInfo setting = SpellCatalog.Setting(stat.Key);
             double value = SkillValue(stat.Key, Value(stat.Key), Value);
             double perLevel = stat.Kind == SkillStatKind.BaseAndLevel ? Value(stat.PerLevelKey) : 1;
@@ -2020,7 +2032,95 @@ public sealed partial class BetterSpellsMod : Mod
             End();
         }
         _skillOriginals = originals;
+        _skillScriptValues = scriptValues;
         _skillTextValues = SkillTextValues(Node);
+    }
+
+    // Patch #2's bow skills (1.5.3), whose numbers are not in their nodes: Multi Shot's and Multi Shot Spread's chances on the bow's
+    // shoot sequences, Echoing Explosives' damage on its explosion's template (both apply to the next shots), and its chance on the
+    // explosive arrow's script, set by OnImpactStarting as each explosion starts.
+    private void ApplySkillRoute(SkillStat stat, Dictionary<string, (double Value, double Scale)> originals, Dictionary<(uint Program, string Variable), float> scriptValues)
+    {
+        SettingInfo setting = SpellCatalog.Setting(stat.Key);
+        double value = Value(stat.Key);
+        Begin($"{setting.Label} {setting.Format(value)}");
+        originals[stat.Key] = (stat.GameValue, double.NaN);
+        switch (stat.Route)
+        {
+            case SkillRoute.SequenceChance:
+            {
+                var skills = new HashSet<Guid>(stat.Nodes.Where(SpellCatalog.SkillNodeGuids.ContainsKey).Select(node => SpellCatalog.SkillNodeGuids[node]));
+                int events = 0;
+                foreach (string name in stat.Targets!)
+                {
+                    GameDataEntry? sequence = Content.Sequences.Get(name);
+                    if (sequence == null)
+                    {
+                        Note($"sequence {name} is not in this world's data");
+                        continue;
+                    }
+                    for (int eventIndex = 0; eventIndex < MaxSpawnEventsTried; eventIndex++)
+                    {
+                        string spawnEvent = string.Create(CultureInfo.InvariantCulture, $"events[SpawnEntityEvent#{eventIndex}]");
+                        if (!Has(sequence, spawnEvent + ".chance"))
+                        {
+                            break;
+                        }
+                        if (!skills.Contains(RequiredSkill(sequence, spawnEvent)) || !SpellRules.Same(Original(sequence, spawnEvent + ".chance"), stat.GameValue))
+                        {
+                            continue;
+                        }
+                        events++;
+                        PutNumber(sequence, spawnEvent + ".chance", game => stat.Multiplied(game, value));
+                    }
+                }
+                if (events == 0)
+                {
+                    Note($"no spawn event of {stat.Skill} found in the bow's shoot sequences");
+                }
+                break;
+            }
+            case SkillRoute.TemplateConfig:
+                foreach (string name in stat.Targets!)
+                {
+                    GameDataEntry? template = Content.Templates.Get(name);
+                    if (template == null || !Has(template, stat.Field!))
+                    {
+                        Note($"template {name} or its {stat.Field} is not in this world's data");
+                        continue;
+                    }
+                    originals[stat.Key] = (Original(template, stat.Field!), double.NaN);
+                    PutNumber(template, stat.Field!, game => stat.Multiplied(game, value));
+                }
+                break;
+            case SkillRoute.ScriptValue:
+                if (!SpellRules.Same(value, setting.Default))
+                {
+                    foreach (string program in stat.Targets!)
+                    {
+                        scriptValues[(Abilities.IdOf(Guid.Parse(program)), stat.Field!)] = (float)stat.Multiplied(stat.GameValue, value);
+                    }
+                }
+                break;
+        }
+        End();
+    }
+
+    private const int MaxSpawnEventsTried = 64;
+
+    // The skill node a sequence event needs (its requiredSkill GUID); empty when it needs none or it can't be read.
+    private static Guid RequiredSkill(GameDataEntry sequence, string spawnEvent)
+    {
+        try
+        {
+            System.Text.Json.Nodes.JsonNode? node = sequence.GetJson(spawnEvent + ".requiredSkill");
+            string text = node is System.Text.Json.Nodes.JsonValue jsonValue && jsonValue.TryGetValue(out string? found) ? found : node?.ToString() ?? "";
+            return Guid.TryParse(text.Trim('"'), out Guid guid) ? guid : Guid.Empty;
+        }
+        catch (Exception error) when (IsRefusal(error))
+        {
+            return Guid.Empty;
+        }
     }
 
     // A skill stat's value with its group's: Override takes the group's, At Least the higher of the two.
@@ -2160,6 +2260,17 @@ public sealed partial class BetterSpellsMod : Mod
     // A skill's game description with its numbers: %k filled in order (between NumberStart and NumberEnd), the game's markup left out.
     private string SkillDescription(SkillInfo info, string text)
     {
+        // Patch #2's bow skills write their numbers out ("<b>20%</b>"): the first of each game number becomes the setting's.
+        foreach (SkillStat stat in SpellCatalog.SkillStats.Where(stat => stat.Route != SkillRoute.NodeConfig && stat.Skill == info.Skill))
+        {
+            string game = string.Create(CultureInfo.InvariantCulture, $"<b>{stat.GameValue * 100.0:0.#}%</b>");
+            int at = text.IndexOf(game, StringComparison.Ordinal);
+            if (at >= 0)
+            {
+                string now = string.Create(CultureInfo.InvariantCulture, $"{stat.Multiplied(stat.GameValue, Value(stat.Key)) * 100.0:0.#}%");
+                text = text.Substring(0, at) + NumberStart + now + NumberEnd + text.Substring(at + game.Length);
+            }
+        }
         double[] numbers = _skillTextValues.TryGetValue(info.Skill, out double[]? found) ? found : Array.Empty<double>();
         int next = 0;
         var output = new System.Text.StringBuilder();
@@ -2221,7 +2332,7 @@ public sealed partial class BetterSpellsMod : Mod
             case SkillStatKind.Multiply:
                 if (!scaled)
                 {
-                    return "= " + SkillText(stat.Unit, game.Value * shown);
+                    return "= " + SkillText(stat.Unit, stat.Multiplied(game.Value, shown));
                 }
                 return SpellRules.Same(game.Value, 0)
                     ? "= " + SkillText(stat.Unit, game.Scale * shown) + " Per Level"
@@ -2327,6 +2438,16 @@ public sealed partial class BetterSpellsMod : Mod
     {
         try
         {
+            if (_skillScriptValues.Count > 0)
+            {
+                foreach (var entry in _skillScriptValues)
+                {
+                    if (entry.Key.Program == impact.Impact.ProgramId && !impact.SetFloat(entry.Key.Variable, entry.Value))
+                    {
+                        Log.Warn($"skill script {entry.Key.Program:x8}: {entry.Key.Variable} could not be set");
+                    }
+                }
+            }
             foreach (GemStat stat in SpellCatalog.GemStats)
             {
                 if (stat.Program == null || stat.SpawnTemplate == null || impact.Impact.ProgramId != Abilities.IdOf(Guid.Parse(stat.Program))
