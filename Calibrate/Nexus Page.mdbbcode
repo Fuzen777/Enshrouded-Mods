@@ -123,7 +123,9 @@ The key can be changed in the Keys tab of Kiln’s menu (**Open Settings Window*
 - Skeleton Health may not follow the multiplier exactly.
 - Ice Totem’s chill keeps its normal length when you raise Totem Duration.
 - Heal spells aren’t covered yet… Might do them later.
-- **Spell Stats** isn’t working 100% as intended yet. Kiln can’t work out every number, especially for spells that also damage terrain (most of them), so some show a dash or Calibrate’s own estimate, marked ~. Estimates are rougher : a hit’s estimate is the spell’s base damage, before your attributes, crits and the target. Your staff’s perks only count while you hold it.
+- **Spell Stats** isn’t working 100% as intended yet. Kiln can’t work out every number, especially for spells that also damage terrain (most of them), so some show a dash or Calibrate’s own estimate, marked ~. Estimates are rougher : a hit’s estimate is the spell’s base damage, before your attributes, crits and the target. Two Kiln limits worth knowing :
+  - With your staff sheathed, Kiln can’t read your character, so Charge Time and Fire Time only show Calibrate’s ~ estimate until you draw the staff. Its perks only count while you hold it too.
+  - For upgraded spells kept in the Grimoire, Kiln ignores the spell’s upgrades (the cast time perk, for instance), while it reads them for spells in your inventory. Calibrate fills in ~ estimates there as well.
 
 ---
 
