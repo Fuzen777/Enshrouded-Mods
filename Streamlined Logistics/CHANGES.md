@@ -9,7 +9,8 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 
 ## 1.3.0
 
-- **Nexus upload of 1.2.8** (asked 7 Dec 2026; the user tested up to 1.2.7, Choose Items is being tested): no code change, only kiln.mod.json's version changes. `Changelog.mdbbcode` covers 1.2.1 to 1.2.8. The Nexus page says your categories are filled with Choose Items.
+- **Nexus upload of 1.2.8** (asked 7 Dec 2026; the user tested up to 1.2.7, Choose Items is being tested): only kiln.mod.json's version changes, plus the fix below.
+- **Outline Through Walls is in the Settings tab** (the user, 7 Dec 2026: the changelog names it but it can't be found in game). 1.2.4 added the setting to the config file only; the Settings tab draws its rows by hand, so it never showed. It is now under Highlight, after Highlight Time. `Changelog.mdbbcode` covers 1.2.1 to 1.2.8. The Nexus page says your categories are filled with Choose Items.
 
 ## 1.2.8
 

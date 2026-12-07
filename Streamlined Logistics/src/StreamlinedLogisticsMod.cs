@@ -3108,6 +3108,8 @@ public sealed class StreamlinedLogisticsMod : Mod
             "The chests a quick deposit put items into are lit while your inventory is open, then for the Highlight Time.");
         SettingSlider(ui, "highlightSeconds", "Highlight Time (s)", settings.HighlightSeconds, ChestRules.MinHighlightSeconds, ChestRules.MaxHighlightSeconds,
             "How long a chest clicked in the Chests list, or the chests of a quick deposit, stay marked.");
+        SettingToggle(ui, "outlineThroughWalls", "Outline Through Walls", settings.OutlineThroughWalls,
+            "Lit chests also get their outline through walls and the ground, in the chest's own shape.\nOff: the game's outline where the chest is in sight, and a box with its name through walls.\nKiln 0.2.0-dev.32.13 and newer can cost a lot of frame rate with it on: leave it off until Kiln fixes it.");
     }
 
     private void SettingToggle(UiDraw ui, string key, string label, bool current, string help)
