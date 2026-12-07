@@ -1,5 +1,6 @@
 ---
 bbcodeFormat: nexus
+nexusQuoteHeadings: all
 ---
 
 <div style="text-align: center">
@@ -7,13 +8,11 @@ bbcodeFormat: nexus
 # <span style="color: #e6a050">Streamlined Logistics</span>
 *<span style="color: #e6a050">Now, you can opt out of the Inventory Management™ minigame.</span>*
 
-<div style="text-align: center">
-
 *The source code for all my Enshrouded mods is available on [GitHub](https://github.com/Fuzen777/Enshrouded-Mods) (MIT)*
 
 </div>
 
-</div>
+---
 
 Tired of stopping every five minutes because your inventory is, *yet again*, full ? Streamlined Logistics is intended as an all-in-one storage mod for **Kiln** that solves this exact issue through automation.
 
@@ -26,9 +25,7 @@ If you fully set it up, you’ll never have to worry about your inventory again�
 - Whenever your inventory is (almost) full, its contents will be automatically deposited in your chests, and as you loot, items you don’t want get salvaged. Works with mods like [Kiln Auto Loot](https://www.nexusmods.com/enshrouded/mods/355). You might want to turn off either its or Streamlined Logistics’ auto-salvage, though nothing will break if you don’t. My version was tested with [Shroudforge - Unified Tweaks](https://www.nexusmods.com/enshrouded/mods/185)’s gear level sync and [Loot Leveler](https://www.nexusmods.com/enshrouded/mods/322?tab=description).
 - Coming from a chaotic, unorganized save ? Just click Re-Sort, and all your chests will be (almost) perfectly sorted without requiring you to do anything.
 
-… This way, you’ll stop fighting your inventory so you can actually play the game. Most features are fully configurable if you’d rather have more inventory management in your game. I’m not judging. ||(I am.)||
-
-*Below is a more in-depth explanation of the mod – you can most likely skip it if you’d rather explore by yourself.*
+… This way, you’ll stop fighting your inventory so you can actually play the game. Most features are fully configurable if you’d rather have more inventory management in your game. I’m not judging. ||(I am.)|| *Below is a more in-depth explanation of the mod – you can most likely skip it if you’d rather explore by yourself.*
 
 ---
 
