@@ -114,6 +114,8 @@ public sealed partial class BetterSpellsMod : Mod
     private UiWindow? _window;
     // Only on a Kiln without window docking (before 0.2.0-dev.31.16): follows the window and keeps its place in window.json.
     private WindowPlacement? _placement;
+    // The Settings tab's options (render side only).
+    private ModOptions? _options;
     // The size the screen's contents took, as last logged, to tune ScreenWidth and ScreenHeight.
     private string _loggedContentSize = "";
     // The left edge of the first line and the right edge of the widest item, in screen pixels, measured while drawing.
@@ -178,6 +180,7 @@ public sealed partial class BetterSpellsMod : Mod
     private const int SpellsTab = 0;
     private const int GemsTab = 1;
     private const int SkillsTab = 2;
+    private const int SettingsTab = 3;
     // The Skills tab's chosen skill, and each skill stat's game value and scaleFactor (NaN for none) by setting key, found by Apply.
     private volatile int _selectedSkill;
     private volatile Dictionary<string, (double Value, double Scale)> _skillOriginals = new Dictionary<string, (double Value, double Scale)>();
@@ -249,6 +252,7 @@ public sealed partial class BetterSpellsMod : Mod
         if (Ui.Available)
         {
             ReadDescriptions();
+            _options = new ModOptions(Context.DataDirectory, Log);
             var placement = new WindowPlacement(Context.DataDirectory, Log, ScreenWidth, ScreenHeight);
             UiWindowOptions options = placement.Options(new UiWindowOptions { Interactive = true, StartOpen = false });
             try
@@ -555,7 +559,7 @@ public sealed partial class BetterSpellsMod : Mod
         FollowSettingsWindow(tab == SpellsTab && spells[selected].IconItem != null, selected);
 
         // The tabs: spells, weapon gems with their own General card, and skill-tree skills.
-        float tabWidth = (float)Math.Ceiling(Math.Max(ui.MeasureText("Spells").Width, Math.Max(ui.MeasureText("Gems").Width, ui.MeasureText("Skills").Width)) + 1.2f * _textHeight);
+        float tabWidth = (float)Math.Ceiling(new[] { "Spells", "Gems", "Skills", "Settings" }.Max(name => ui.MeasureText(name).Width) + 1.2f * _textHeight);
         if (ModeButton(ui, "Spells##tab", tab == SpellsTab, tabWidth))
         {
             _tab = SpellsTab;
@@ -576,6 +580,20 @@ public sealed partial class BetterSpellsMod : Mod
         }
         ui.Tooltip("Skill-tree skills and attribute nodes. A change applies after returning to the main menu and loading the world again.");
         _contentRight = Math.Max(_contentRight, ui.LastItem.MaxX);
+        ui.SameLine(0f, _controlGap);
+        if (ModeButton(ui, "Settings##tab", tab == SettingsTab, tabWidth))
+        {
+            _tab = SettingsTab;
+        }
+        ui.Tooltip("Options of the mod itself.");
+        _contentRight = Math.Max(_contentRight, ui.LastItem.MaxX);
+        if (tab == SettingsTab)
+        {
+            DrawSettingsTab(ui, labelWidth);
+            _hoveredKey = _hoveredThisFrame;
+            Interlocked.Exchange(ref _hoveredAt, Environment.TickCount64);
+            return;
+        }
         ui.TextWrapped(skillsTab
             ? "Pick a skill or a group, scroll over a value to change it, right-click it to reset it; hold Shift for 10 steps, Ctrl for 100. Return to the main menu and load the world again to apply a change."
             : gemsTab
@@ -636,6 +654,38 @@ public sealed partial class BetterSpellsMod : Mod
         Interlocked.Exchange(ref _hoveredAt, Environment.TickCount64);
         LogContentSize(ui, sectionWidth, iconSize, labelWidth);
     }
+
+    // The Settings tab: the mod's own options, which change what the windows show and never a spell.
+    private void DrawSettingsTab(UiDraw ui, float labelWidth)
+    {
+        ModOptions? options = _options;
+        if (options == null)
+        {
+            return;
+        }
+        ui.Separator("Spell Stats");
+        DrawRowText(ui, "Debug Mode", labelWidth, _rowHeight, false, null);
+        ui.Tooltip(DebugModeTip);
+        ui.SameLine(0f, _controlGap);
+        if (_checkboxHeight > 0)
+        {
+            UiCursor cursor = ui.Cursor;
+            ui.SetCursor(cursor.X, cursor.Y + (float)Math.Floor(Math.Max(0f, _rowHeight - _checkboxHeight) / 2f));
+        }
+        bool debug = options.Debug;
+        if (ui.Checkbox("##debugMode", ref debug))
+        {
+            options.Debug = debug;
+        }
+        else if (ui.ItemClicked(UiMouseButton.Right))
+        {
+            options.Debug = false;
+        }
+        ui.Tooltip(DebugModeTip + " Default: Off (right-click to reset).");
+        _contentRight = Math.Max(_contentRight, ui.LastItem.MaxX);
+    }
+
+    private const string DebugModeTip = "Spell Stats lists, under the numbers, Kiln's reason for each one it can't work out (a dash).";
 
     // The Skills tab: a search box, the list of groups and skills (full names, the icon of an active skill), and the chosen one's
     // card: its game description with the numbers it has now, then its settings.

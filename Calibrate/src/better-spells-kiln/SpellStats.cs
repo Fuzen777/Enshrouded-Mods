@@ -211,9 +211,30 @@ public sealed partial class BetterSpellsMod
                 DrawStatsLine(ui, line, labelWidth, rowHeight, gap);
             }
         }
+        if (_options?.Debug == true)
+        {
+            DrawKilnReasons(ui, result);
+        }
         ui.Separator();
         ui.TextDisabled("On a target without armour or weakness.");
         ui.Tooltip("Kiln's combat preview: your staff, gear, skills and effects, with this mod's settings. A dash is a number Kiln can't work out exactly; hover it for why.");
+    }
+
+    // Debug Mode (Settings tab): Kiln's reason for each dash, the lines with the same reason together.
+    private static void DrawKilnReasons(UiDraw ui, StatsResult result)
+    {
+        var reasons = result.Lines.Concat(result.Effects).Where(line => line.Value == "-" && line.Tip != null)
+            .GroupBy(line => line.Tip!, StringComparer.Ordinal).ToList();
+        if (reasons.Count == 0)
+        {
+            return;
+        }
+        ui.Separator("Kiln Reasons");
+        foreach (var reason in reasons)
+        {
+            string why = reason.Key.StartsWith(KilnCantPrefix, StringComparison.Ordinal) ? reason.Key[KilnCantPrefix.Length..] : reason.Key;
+            ui.TextWrapped(string.Join(", ", reason.Select(line => line.Label)) + ": " + why);
+        }
     }
 
     private void DrawStatsLine(UiDraw ui, StatsLine line, float labelWidth, float rowHeight, float gap)
@@ -442,8 +463,10 @@ public sealed partial class BetterSpellsMod
         return new StatsLine(label, text, null);
     }
 
+    private const string KilnCantPrefix = "Kiln can't work this out exactly: ";
+
     private static string Why(PreviewValue value) =>
-        value.Gap == PreviewGap.NotApplicable ? "Does not apply to this spell." : "Kiln can't work this out exactly: " + (value.Why ?? "no reason given") + ".";
+        value.Gap == PreviewGap.NotApplicable ? "Does not apply to this spell." : KilnCantPrefix + (value.Why ?? "no reason given") + ".";
 
     // World's thread, with the row icons: each row's spell items by level (an Eternal one after the plain one of its level).
     private SpellVariant[][] RowVariants()
