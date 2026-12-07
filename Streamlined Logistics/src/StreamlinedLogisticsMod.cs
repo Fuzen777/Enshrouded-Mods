@@ -243,6 +243,11 @@ public sealed class StreamlinedLogisticsMod : Mod
     // in this world yet), and what stayed in them at the last pass, so kiln.log names it only when it changes.
     private long _lastStationOutputsMs;
     private string _stationOutputsStayedLogged = "";
+    // Craft From Station Outputs (since 1.3.6): the value last given to every station of this world (null: none yet), and the
+    // stations already given it, so only new ones are looked at.
+    private bool? _stationLendingApplied;
+    private bool _stationLendingWarned;
+    private readonly HashSet<uint> _stationLendingChecked = new();
     private int _stationsLogged;
     private bool? _otherQuickDepositRuns;
     private IDisposable? _favoriteMarks;
@@ -467,7 +472,7 @@ public sealed class StreamlinedLogisticsMod : Mod
         if (!Client.IsHosting)
         {
             _gemOfferPlayer = default; // Kiln clears forge offers on world exit.
-            if (_snapshot != null || _linkedChests.Count > 0 || _chestKinds.Count > 0 || _keepRules.Count > 0 || _slotKeepRules.Count > 0 || _craftSources.Count > 0 || _pickups != null || _clientActions != null || _otherQuickDepositRuns != null || _favoriteMarks != null || _favoriteTints != null || _favoriteClicks != null || _chestButton != null || _depositHighlight != null || _lastStationOutputsMs != 0)
+            if (_snapshot != null || _linkedChests.Count > 0 || _chestKinds.Count > 0 || _keepRules.Count > 0 || _slotKeepRules.Count > 0 || _craftSources.Count > 0 || _pickups != null || _clientActions != null || _otherQuickDepositRuns != null || _favoriteMarks != null || _favoriteTints != null || _favoriteClicks != null || _chestButton != null || _depositHighlight != null || _lastStationOutputsMs != 0 || _stationLendingApplied != null)
             {
                 _snapshot = null;
                 _linkedChests.Clear();
@@ -490,6 +495,8 @@ public sealed class StreamlinedLogisticsMod : Mod
                 _stationDepositAtTick = 0;
                 _lastStationOutputsMs = 0;
                 _stationOutputsStayedLogged = "";
+                _stationLendingApplied = null;
+                _stationLendingChecked.Clear();
                 _chestKindsLogged = false;
                 _layoutLogged = false;
             }
@@ -511,6 +518,7 @@ public sealed class StreamlinedLogisticsMod : Mod
                 SyncGameScreenFavorites();
                 StartItemDetailCapture();
                 SyncCraftSources(tick.Step);
+                SyncStationLending();
             }
             StepDepositHighlight(tick.Step);
             if (_stationDepositAtTick != 0 && Environment.TickCount64 >= _stationDepositAtTick)
@@ -3094,6 +3102,8 @@ public sealed class StreamlinedLogisticsMod : Mod
             "Crafting at a station, an NPC or from your inventory uses what your linked chests hold, in any base,\nafter your backpack and the base's own chests. The tinting screen offers their dyes too. Skill resets and unlearning skills can use linked runes.");
         SettingToggle(ui, "fillStationsFromLinkedChests", "Fill Stations From Linked Chests", settings.FillStationsFromLinkedChests,
             "A production station's +1 and +10 also take from your linked chests, in any base,\nwhat your backpack and the base's own chests can't cover. Needs Craft From Linked Chests.");
+        SettingToggle(ui, "craftFromStationOutputs", "Craft From Station Outputs", settings.CraftFromStationOutputs,
+            "Finished items still in a production station count for crafting and station fills in its own base,\nafter your backpack and the chests. Never its queued ingredients.");
         SettingToggle(ui, "buildFromLinkedChests", "Build From Linked Chests", settings.BuildFromLinkedChests,
             "The Construction Hammer and the build menu count and use the blocks and materials your linked chests hold,\nin any base, after your backpack and the base's own chests. Needs Craft From Linked Chests.");
         SettingToggle(ui, "locksFromLinkedChests", "Lockpicks From Linked Chests", settings.LocksFromLinkedChests,
@@ -4702,6 +4712,63 @@ public sealed class StreamlinedLogisticsMod : Mod
     // Interval the production stations' finished items and an earlier recipe's leftovers go into the linked chests, by Quick
     // Deposit's rules. Kiln's Stations service lists the stations and their output slots; each stack moves with Items.Move out of
     // the station's own inventory, as Stations.Collect does, but with a count, so a stack can top up several chests. ----
+
+    // Craft From Station Outputs (since 1.3.6): every production station is opted in to (or out of) Kiln's station output
+    // sources, as the setting says. Kiln keeps the opt-in with the save and gives it back while this mod is loaded
+    // (Stations.OutputSources starts that); turned off, every station is opted out, whichever mod opted it in. The hosted
+    // world's thread, about once a second: only stations not seen yet in this world (or since the setting changed) are read.
+    private void SyncStationLending()
+    {
+        bool want = _settings?.Value.CraftFromStationOutputs ?? false;
+        try
+        {
+            if (!Stations.Available || !Stations.Scanned || !Capabilities.Is(Stations.OutputSourcesCapability))
+            {
+                return;
+            }
+            if (_stationLendingApplied != want)
+            {
+                if (_stationLendingApplied == null)
+                {
+                    _ = Stations.OutputSources(); // starts Kiln's managed side, which gives back the opt-ins kept with the save
+                }
+                _stationLendingApplied = want;
+                _stationLendingChecked.Clear();
+            }
+            int changed = 0;
+            foreach (EntityId station in new List<EntityId>(Stations.All()))
+            {
+                if (!_stationLendingChecked.Add(station.Value))
+                {
+                    continue;
+                }
+                try
+                {
+                    if (Stations.IsOutputSource(station) != want)
+                    {
+                        Stations.SetOutputSource(station, want);
+                        changed++;
+                    }
+                }
+                catch (Exception problem) when (problem is ArgumentException or InvalidOperationException)
+                {
+                    Log.Info($"craft from station outputs: station {station.Value}: {problem.Message}");
+                }
+            }
+            if (changed > 0)
+            {
+                Log.Info($"craft from station outputs: {changed} station(s) {(want ? "now lend" : "no longer lend")} their finished items to crafting");
+            }
+        }
+        catch (KilnUnavailableException problem)
+        {
+            if (want && !_stationLendingWarned)
+            {
+                _stationLendingWarned = true; // said once per session
+                Problem($"craft from station outputs is not available here: {problem.Message}");
+            }
+        }
+    }
 
     // The hosted world's thread, every step.
     private void StationOutputsIfDue()

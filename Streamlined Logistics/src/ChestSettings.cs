@@ -17,6 +17,10 @@ public sealed class ChestSettings
     [Comment("Fill Stations From Linked Chests. On: a production station's +1 and +10 also take from your linked chests, in any base, what your backpack and the base's own chests can't cover. Needs Craft From Linked Chests and Kiln 0.2.0-dev.31.12.")]
     public bool FillStationsFromLinkedChests { get; set; } = true;
 
+    [ConfigKey("craftFromStationOutputs")]
+    [Comment("Craft From Station Outputs. On: the finished items a production station holds (what its current recipe makes) count for crafting and station fills in that station's base, last, after your backpack and the chests: Kiln's station output sources, in a world you host. Never its queued ingredients or an earlier recipe's leftovers.")]
+    public bool CraftFromStationOutputs { get; set; }
+
     [ConfigKey("buildFromLinkedChests")]
     [Comment("Build From Linked Chests. On: the Construction Hammer and the build menu count and use the blocks and materials your linked chests hold, in any base, after your backpack and the base's own chests. Needs Craft From Linked Chests and Kiln 0.2.0-dev.31.12.")]
     public bool BuildFromLinkedChests { get; set; } = true;
