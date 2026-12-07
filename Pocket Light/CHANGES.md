@@ -6,9 +6,15 @@ How it works: it plays the game's light-only effect (`826ea0d6-2181-4fea-8aba-34
 
 `Scripts\Build.ps1` runs the tests, builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\pocket-light`; `-Install` copies it to `<game>\kiln\mods\pocket-light`, where Kiln loads it as a drop-in (game closed).
 
+## 1.0.6
+
+- The settings window uses Kiln's compact widgets: smaller text and rows, so more settings fit.
+- It shows a scrollbar on its right edge while there are more settings than fit: a thin rail with a thumb for where you are. The game look hides the window's own scrollbar, so before nothing showed that more settings were below.
+- Off in Shroud, Off in Bases and Dusk to Dawn are on by default. A settings file that already has them keeps its values.
+
 ## 1.0.5
 
-- Two new settings, in the window and in Kiln's settings, both off by default:
+- Two new settings, in the window and in Kiln's settings, both off by default (on since 1.0.6):
 
   | Setting | What it does |
   | --- | --- |

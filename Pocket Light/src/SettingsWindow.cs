@@ -16,6 +16,9 @@ internal sealed class SettingsWindow : IDisposable
     private const float DefaultWidth = 520f;
     private const float DefaultHeight = 640f;
 
+    // The widgets' smaller size, for a dense tool window.
+    private static readonly UiWidgetOptions Compact = new() { Compact = true };
+
     private readonly ModConfig<LightSettings> _settings;
     private readonly Scheduler _scheduler;
     private readonly Logger _log;
@@ -77,6 +80,10 @@ internal sealed class SettingsWindow : IDisposable
             return;
         }
 
+        // Where the content starts on screen once scrolled back to the top: the scrollbar's rail starts there.
+        UiCursor start = ui.Cursor;
+        float contentTop = start.ScreenY + start.ScrollY;
+
         ui.SectionDivider("Light");
         Toggle(ui, "Light On", LightRules.LightOnKey, current.LightOn);
         Slider(ui, "Brightness", LightRules.BrightnessKey, current.Brightness, LightRules.MinBrightness, LightRules.MaxBrightness, LightRules.BrightnessStep, "%.0f");
@@ -102,12 +109,42 @@ internal sealed class SettingsWindow : IDisposable
         ui.Tooltip("Off on entering the Shroud, on again on leaving");
         Toggle(ui, "Off in Bases", LightRules.OffInBasesKey, current.OffInBases);
         ui.Tooltip("Off on entering a base, on again on leaving");
+
+        DrawScrollbar(ui, contentTop);
+    }
+
+    // The game look hides the window's own scrollbar, so nothing showed that more settings were below. A thin rail with a thumb on the
+    // window's right edge, while the content is taller than the window: the thumb's length is the visible share, its place the scroll.
+    private static void DrawScrollbar(UiDraw ui, float contentTop)
+    {
+        UiCursor end = ui.Cursor;
+        if (end.ScrollMaxY <= 0f)
+        {
+            return;
+        }
+        (float x, float y, float width, float height) = ui.WindowRect;
+        float edge = 6f * ui.Scale;
+        float railWidth = 4f * ui.Scale;
+        float railRight = x + width - edge;
+        float railTop = Math.Max(contentTop, y);
+        float railBottom = y + height - edge;
+        float railHeight = railBottom - railTop;
+        if (railHeight <= railWidth * 4f)
+        {
+            return;
+        }
+        float visible = railHeight / (railHeight + end.ScrollMaxY);
+        float thumbHeight = Math.Max(railWidth * 4f, railHeight * visible);
+        float thumbTop = railTop + (railHeight - thumbHeight) * Math.Clamp(end.ScrollY / end.ScrollMaxY, 0f, 1f);
+        Color muted = ui.Palette.TextMuted;
+        ui.DrawRect(UiLayer.Window, railRight - railWidth, railTop, railRight, railBottom, new Color(muted.R, muted.G, muted.B, 60), railWidth / 2f);
+        ui.DrawRect(UiLayer.Window, railRight - railWidth, thumbTop, railRight, thumbTop + thumbHeight, ui.Palette.Accent, railWidth / 2f);
     }
 
     private void Toggle(UiDraw ui, string label, string key, bool current)
     {
         bool on = Shown(key, current);
-        if (ui.Toggle(label, ref on))
+        if (ui.Toggle(label, ref on, Compact))
         {
             Ask(key, on);
         }
@@ -117,7 +154,7 @@ internal sealed class SettingsWindow : IDisposable
     private void Slider(UiDraw ui, string label, string key, double current, double minimum, double maximum, double step, string format)
     {
         float value = (float)Shown(key, current);
-        bool changed = ui.ValueSlider(label, ref value, (float)minimum, (float)maximum, (float)step, format);
+        bool changed = ui.ValueSlider(label, ref value, (float)minimum, (float)maximum, (float)step, format, Compact);
         UiWidgetState slider = ui.LastWidget;
         double onStep = LightRules.OnStep(value, minimum, maximum, step);
         if (changed)
@@ -139,7 +176,7 @@ internal sealed class SettingsWindow : IDisposable
             _colorText = shown;
         }
         bool valid = LightRules.TryParseColor(_colorText, out byte red, out byte green, out byte blue);
-        if (ui.TextBox("Color", ref _colorText, "#rrggbb", 16, new UiWidgetOptions { Error = valid ? null : "Use #rrggbb" }))
+        if (ui.TextBox("Color", ref _colorText, "#rrggbb", 16, new UiWidgetOptions { Compact = true, Error = valid ? null : "Use #rrggbb" }))
         {
             if (LightRules.TryParseColor(_colorText, out red, out green, out blue))
             {
