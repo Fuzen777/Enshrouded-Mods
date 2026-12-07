@@ -10,8 +10,7 @@ The script runs the tests (tests\SpellRulesTests: the steps and calculations, th
 dump when -DumpPath exists), builds the mod against Kiln's assemblies in <game>\kiln\host, and puts the mod folder in
 dist\kiln\better-spells (kiln.mod.json, BetterSpells.dll and its pdb).
 
-With -Install it also packs that folder as Dist\Install\<Mod Name> <version>.zip (Scripts\InstallZip.ps1 of the Enshrouded
-folder), to add through the Kiln Launcher; the mod's older zips there are deleted. The settings are not touched: they are in Kiln's profile, not in the mod's folder.
+With -Install it also packs that folder as Dist\Install\<Mod Name> <version>.zip (My Mods\Scripts\InstallZip.ps1), to add through the Kiln Launcher; the mod's older zips there are deleted. The settings are not touched: they are in Kiln's profile, not in the mod's folder.
 
 The two Shroudforge mods this one replaces, and their Build.ps1, are in the repository's history (tags better-spells/v2.0.9 and
 better-spells-live/v1.0.5).
@@ -56,6 +55,6 @@ Write-Host "Built $modRoot ($($manifest.name) $($manifest.version))"
 
 if ($Install) {
     # Packed for the Kiln Launcher, which keeps it in Kiln's Library; nothing is copied into the game folder.
-    . (Join-Path $PSScriptRoot '..\..\..\Scripts\InstallZip.ps1')
+    . (Join-Path $PSScriptRoot '..\..\Scripts\InstallZip.ps1')
     New-InstallZip -ModFolder $modRoot
 }

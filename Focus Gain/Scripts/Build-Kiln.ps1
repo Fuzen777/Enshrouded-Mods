@@ -9,8 +9,7 @@ service while playing. Its settings are in the Kiln menu and in the kiln config 
 The script builds the mod against Kiln's assemblies in <game>\kiln\host and puts the mod folder in dist\kiln\focus-gain
 (kiln.mod.json, FocusGain.dll and its pdb).
 
-With -Install it also packs that folder as Dist\Install\<Mod Name> <version>.zip (Scripts\InstallZip.ps1 of the Enshrouded
-folder), to add through the Kiln Launcher; the mod's older zips there are deleted.
+With -Install it also packs that folder as Dist\Install\<Mod Name> <version>.zip (My Mods\Scripts\InstallZip.ps1), to add through the Kiln Launcher; the mod's older zips there are deleted.
 
 The Shroudforge Lua version (1.0.5) stays in src\tool-focus for reference.
 #>
@@ -47,6 +46,6 @@ Write-Host "Built $modRoot ($($manifest.name) $($manifest.version))"
 
 if ($Install) {
     # Packed for the Kiln Launcher, which keeps it in Kiln's Library; nothing is copied into the game folder.
-    . (Join-Path $PSScriptRoot '..\..\..\Scripts\InstallZip.ps1')
+    . (Join-Path $PSScriptRoot '..\..\Scripts\InstallZip.ps1')
     New-InstallZip -ModFolder $modRoot
 }

@@ -4,7 +4,7 @@ A Kiln mod (id `pocket-light`, C#, `src\`, side "client") that puts a light on y
 
 How it works: it plays the game's light-only effect (`826ea0d6-2181-4fea-8aba-3491cd40c39d`, a point light with no flame, the effect the Radiance mod uses) on the local player's character through Kiln's `Vfx.PlayOn`, which attaches it so it moves with the character. The effect's own parameters carry the settings: `light_intensity`, `light_radius`, `light_color`, `light_flicker_speed` and `distance_fade_far_start` (Far Fade; the name was recovered from its hash `0x698087fc`, its partner `distance_fade_far_distance` is `0x3e69575b`). Area Light plays the mod's own light-only effect (`blocks\area-light.json`, built by Kiln; since 1.0.2) at 25 world positions (`Vfx.PlayAt`, moved with `Vfx.Move`), found from the character's position in the client's world (`ClientItems.Position`); Dusk to Dawn reads the client's clock (`ClientTime`). 1.0.0 used the lit small lantern's effect (`ca49de18-616f-4b87-8c00-19efe3f027bb`) with its flame shrunk.
 
-`Scripts\Build.ps1` runs the tests, builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\pocket-light`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`Scripts\InstallZip.ps1`).
+`Scripts\Build.ps1` runs the tests, builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\pocket-light`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 ## 1.1.0
 

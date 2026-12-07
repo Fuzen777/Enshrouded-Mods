@@ -10,8 +10,7 @@ Dawn are settings (kiln config pocket-light-client.json), applied while playing.
 The script runs the light rule tests (tests\LightRulesTests), builds src\ against Kiln's assemblies in <game>\kiln\host, and puts the
 mod folder in dist\pocket-light (kiln.mod.json, PocketLight.dll and its pdb, and blocks\area-light.json, the area light's effect).
 
-With -Install it also packs that folder as Dist\Install\<Mod Name> <version>.zip (Scripts\InstallZip.ps1 of the Enshrouded
-folder), to add through the Kiln Launcher; the mod's older zips there are deleted.
+With -Install it also packs that folder as Dist\Install\<Mod Name> <version>.zip (My Mods\Scripts\InstallZip.ps1), to add through the Kiln Launcher; the mod's older zips there are deleted.
 #>
 [CmdletBinding()]
 param(
@@ -52,6 +51,6 @@ Write-Host "Built $modRoot ($($manifest.name) $($manifest.version))"
 
 if ($Install) {
     # Packed for the Kiln Launcher, which keeps it in Kiln's Library; nothing is copied into the game folder.
-    . (Join-Path $PSScriptRoot '..\..\..\Scripts\InstallZip.ps1')
+    . (Join-Path $PSScriptRoot '..\..\Scripts\InstallZip.ps1')
     New-InstallZip -ModFolder $modRoot
 }

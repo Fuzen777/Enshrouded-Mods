@@ -2,7 +2,7 @@
 
 A Kiln mod (id `perennial-crops`, C#, `src\`) that makes every planted crop keep producing after harvest, the way the game makes its own perennials. It replaces Eternal Harvest 0.3.0 (a Shroudforge asset mod) with Kiln's own tools.
 
-`Scripts\Build.ps1` runs the planner tests, builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\perennial-crops`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`Scripts\InstallZip.ps1`).
+`Scripts\Build.ps1` runs the planner tests, builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\perennial-crops`; `-Install` also packs it as `Dist\Install\<Mod Name> <version>.zip` for the Kiln Launcher (`My Mods\Scripts\InstallZip.ps1`).
 
 ## How The Game Makes A Perennial
 

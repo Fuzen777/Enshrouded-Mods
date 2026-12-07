@@ -9,8 +9,7 @@ through the game's own toggle event (the mod's ECS program door_toggle, src\kiln
 The script builds src\ against Kiln's assemblies in <game>\kiln\host and puts the mod folder in dist\auto-doors-kiln (kiln.mod.json,
 kiln.programs.json, mod-icon.png, AutoDoorsKiln.dll and its pdb).
 
-With -Install it also packs that folder as Dist\Install\<Mod Name> <version>.zip (Scripts\InstallZip.ps1 of the Enshrouded
-folder), to add through the Kiln Launcher; the mod's older zips there are deleted.
+With -Install it also packs that folder as Dist\Install\<Mod Name> <version>.zip (My Mods\Scripts\InstallZip.ps1), to add through the Kiln Launcher; the mod's older zips there are deleted.
 #>
 [CmdletBinding()]
 param(
@@ -47,6 +46,6 @@ Write-Host "Built $modRoot ($($manifest.name) $($manifest.version))"
 
 if ($Install) {
     # Packed for the Kiln Launcher, which keeps it in Kiln's Library; nothing is copied into the game folder.
-    . (Join-Path $PSScriptRoot '..\..\..\Scripts\InstallZip.ps1')
+    . (Join-Path $PSScriptRoot '..\..\Scripts\InstallZip.ps1')
     New-InstallZip -ModFolder $modRoot
 }
