@@ -59,6 +59,7 @@ Some spells get a few extras :
   - Two experimental ones : **Enemies Ignore Totems** (they stop working as decoys) and **Keep Older Wisps** (a new cast no longer removes the previous wisps).
 - **Chain Lightning** - how far the chain jumps, and its lock-on range.
 - **Ball Lightning** - Speed and Hit Rate. It can go through walls too.
+- **Shroud Meteor** - Meteors Per Drop (up to 25) and Spread. Past 5 per drop, things can get unpredictable.
 - **Fire Pillar**, **Blizzard** and **Shroud Beam** - Tick Rate, how often they hit. Each hit keeps its full damage, so lower their Damage if you don’t want them to melt everything.
 - **Items** - Skull Vessel, Fire Wisp Scroll, Meteor Shower Scroll and Crawler Bomb are in as well, since they are spells in disguise. Vessels and wisp scrolls can give up to 5 per use.
 

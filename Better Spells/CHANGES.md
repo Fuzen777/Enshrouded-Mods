@@ -6,6 +6,10 @@ Its companion **Better Spells Live** (`src\better-spells-live`, id `better-spell
 
 Since 3.0.0 Better Spells is one **Kiln mod** (`src\better-spells-kiln`, id `better-spells`, C#) with every setting of the two Shroudforge mods above, all applied while playing. The Shroudforge mods (2.0.9 and Live 1.0.5) are retired. Their entries stay here as the record; their sources, tests, probes and build script were removed from the folder on 21 Nov 2026 on the user's request and are in the repository's history under the tags `better-spells/v2.0.9` and `better-spells-live/v1.0.5`, so paths below such as `src\better-spells`, `tests\test_live.py` or `Scripts\Build.ps1` name files of that history. `Scripts\Build-Kiln.ps1` runs the tests (`tests\SpellRulesTests`) and builds the mod into `dist\kiln\better-spells`; with `-Install` it copies it to `<game>\kiln\mods\better-spells` (game closed). The settings are in Kiln's profile (`%LOCALAPPDATA%\Kiln\profiles\my-mods\config\better-spells.json`), so an install never touches them. Tags are `better-spells/vX.Y.Z` as before. The Kiln Proof entry below is the small mod that tested the move.
 
+## 1.5.0
+
+- **Nexus upload of 1.4.2** (asked 7 Dec 2026; 1.4.0 was never uploaded, so this upload replaces it): no code change, only kiln.mod.json's version changes. `Changelog.mdbbcode`'s 1.4.0 entry is now headed 1.5.0 and adds Shroud Meteor's two settings; the Nexus page lists them.
+
 ## 1.4.2 (not uploaded)
 
 - **Shroud Meteor caps raised** (the user's ask, 7 Dec 2026, after testing 1.4.1: it works, and many small craters caused no stutter): Meteors Per Drop goes up to 25 and Spread up to 250 units, as toy settings. The Meteors Per Drop hover now warns: "Above 5 per drop, things can become unpredictable." Not seen in game above 5 yet.
@@ -15,7 +19,7 @@ Since 3.0.0 Better Spells is one **Kiln mod** (`src\better-spells-kiln`, id `bet
 - **Shroud Meteor: Meteors Per Drop and Spread** (the user's ask, 7 Dec 2026): two lines on the Shroud Meteor card, Casting group. The cast (`Attack_Player_Staff_FixedAnim_Meteor_AOE`, both tiers) drops 5 meteors, one `SpawnEntityEvent` each at 1.0, 1.1, 1.2, 1.3 and 1.37 s (10 events: 5 per tier, picked by the item's entity tag), each placing 1 meteor at random up to 5.5 units from the cursor. **Meteors Per Drop** (1 to 5) sets each event's spawn count, so the cast and its lock keep their length (more events or a longer window was the alternative; the user chose this first, denser events later if the waves feel clumpy). **Spread** (0 to 25 units, step 0.5, default 5.5 = the game's) sets each event's random radius, whatever the count. Both go through the summon casts' code (`SummonCast` now takes its own spread setting). 342 settings.
 - Seen in game by the user (7 Dec 2026): both settings work, with no noticeable stutter from the extra craters.
 
-## 1.4.0
+## 1.4.0 (not uploaded)
 
 - **Nexus upload of 1.3.4** (asked 6 Dec 2026; the user tested 1.3.2 to 1.3.4 in game): no code change, only kiln.mod.json's version changes. `Changelog.mdbbcode` covers 1.3.2 to 1.3.4. The Nexus page lists Tick Rate for Fire Pillar, Blizzard and Shroud Beam, and its At Least example now reads ×0.5 (a stray control character had replaced the number).
 
