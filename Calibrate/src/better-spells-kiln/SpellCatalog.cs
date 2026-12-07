@@ -347,7 +347,6 @@ public static class SpellCatalog
     public const string ArrowDamageKey = "arrowDamageMultiplier";
     public const string ArrowSpeedKey = "arrowSpeedMultiplier";
     public const string ArrowLifetimeKey = "arrowLifetimeMultiplier";
-    public const string ArrowGravityKey = "arrowGravityMultiplier";
     public const string PoisonArrowPoisonKey = "poisonArrowPoisonMultiplier";
     public const string PoisonArrowDurationKey = "poisonArrowDurationMultiplier";
     public const string ExplosiveArrowRadiusKey = "explosiveArrowRadiusMultiplier";
@@ -358,6 +357,7 @@ public static class SpellCatalog
     public const string ShroudArrowZoneDurationKey = "shroudArrowZoneDurationMultiplier";
     public const string ShroudArrowZoneAreaKey = "shroudArrowZoneAreaMultiplier";
     public const string FlareArrowDurationKey = "flareArrowDurationMultiplier";
+    public const string EternalArrowCostKey = "eternalArrowCostMultiplier";
 
     /// <summary>Every arrow item: Ammo_T4_Arrow_Iron_lvl22, Ammo_T7_Arrow_Magic_Ice_Eternal_lvl45.</summary>
     public static readonly Regex AnyArrowItem = new Regex(@"^Ammo_T\d+_Arrow_", RegexOptions.CultureInvariant);
@@ -430,10 +430,10 @@ public static class SpellCatalog
             {
                 new WindowSpell(ArrowGeneralSpell, null, new[]
                 {
-                    Line("Damage", ArrowDamageKey), Line("Speed", ArrowSpeedKey), Line("Lifetime", ArrowLifetimeKey), Line("Gravity (Experimental)", ArrowGravityKey),
+                    Line("Damage", ArrowDamageKey), Line("Speed", ArrowSpeedKey), Line("Lifetime", ArrowLifetimeKey),
                 }),
             }),
-            new WindowSection("Arrows", new[] { Card("Standard Arrows"), Card("Cutting Arrows"), Card("Blunt Arrows"), Card("Eternal Arrows") }),
+            new WindowSection("Arrows", new[] { Card("Standard Arrows"), Card("Cutting Arrows"), Card("Blunt Arrows"), Card("Eternal Arrows", Line("Mana Cost", EternalArrowCostKey)) }),
             new WindowSection("Effects", new[]
             {
                 Card("Poison Arrows", Line("Poison Damage", PoisonArrowPoisonKey), Line("Poison Duration", PoisonArrowDurationKey)),
@@ -1414,7 +1414,6 @@ public static class SpellCatalog
         settings.Add(Arrow(ArrowDamageKey, "Arrow Damage"));
         settings.Add(new SettingInfo(ArrowSpeedKey, "Arrow Speed", GroupArrows, SettingKind.Multiplier, SpellRules.MinArrowSpeed, SpellRules.MaxArrowSpeed, SpellRules.ArrowStep, 1));
         settings.Add(Arrow(ArrowLifetimeKey, "Arrow Lifetime"));
-        settings.Add(new SettingInfo(ArrowGravityKey, "Arrow Gravity", GroupArrows, SettingKind.Multiplier, SpellRules.MinArrowGravity, SpellRules.MaxArrowGravity, SpellRules.ArrowStep, 1));
         foreach (ArrowFamily family in ArrowFamilies.Where(family => family.HasDamage))
         {
             settings.Add(Arrow(family.DamageKey, family.Name + " Damage"));
@@ -1429,6 +1428,7 @@ public static class SpellCatalog
         settings.Add(Arrow(ShroudArrowZoneDurationKey, "Shroud Arrows Zone Duration"));
         settings.Add(Arrow(ShroudArrowZoneAreaKey, "Shroud Arrows Zone Area"));
         settings.Add(Arrow(FlareArrowDurationKey, "Flare Arrow Light Duration"));
+        settings.Add(new SettingInfo(EternalArrowCostKey, "Eternal Arrows Mana Cost", GroupArrows, SettingKind.Multiplier, SpellRules.MinCost, SpellRules.MaxCost, SpellRules.CostStep, 1));
         return settings;
     }
 

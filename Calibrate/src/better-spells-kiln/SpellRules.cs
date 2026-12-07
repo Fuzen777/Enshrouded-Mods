@@ -147,14 +147,12 @@ public static class SpellRules
     public const double MaxLevelBonus = 100;
 
     // Arrows (1.6.1): every multiplier steps by 0.05. Speed multiplies the bows' launch speed (75 to 100 m/s) and is kept above a
-    // quarter so arrows still fly; Gravity may go to 0, where arrows fly straight.
+    // quarter so arrows still fly.
     public const double MinArrowMultiplier = 0.1;
     public const double MaxArrowMultiplier = 10.0;
     public const double ArrowStep = 0.05;
     public const double MinArrowSpeed = 0.25;
     public const double MaxArrowSpeed = 5.0;
-    public const double MinArrowGravity = 0.0;
-    public const double MaxArrowGravity = 5.0;
 
     // Two values this close, as a share of their size, are the same value as the game holds it (a float32).
     private const double SameValueTolerance = 0.000001;

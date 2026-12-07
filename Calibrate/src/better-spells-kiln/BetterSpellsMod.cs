@@ -74,7 +74,7 @@ public sealed partial class BetterSpellsMod : Mod
     // Config values of a template's script: how long a zone's debuff lasts on an enemy, how far Root's zone reaches, the wait between two hits.
     private const string DebuffDurationPath = "ImpactConfiguration.configValues.0x130a0ef2";
     // Arrows (1.6.1): the poison share of an arrow's hit, the launch speed of a bow (arrows hold 0, so their bow's applies), the flat
-    // shroud damage of a Shroud Arrow's zone (an int the zone's program passes to createDamageSetup), and a collider's gravity factor.
+    // shroud damage of a Shroud Arrow's zone (an int the zone's program passes to createDamageSetup).
     private const string PoisonSharePath = "damageSetup.distribution.poisonDamage";
     private const string LaunchSpeedPath = "equipment.placedEntityLocalSpawnVelocity.z";
     private const string ZoneFlatDamagePath = "ImpactConfiguration.configValues.0x72864524";
@@ -84,7 +84,6 @@ public sealed partial class BetterSpellsMod : Mod
     private static readonly string[] TerraformDamagePaths = new[] { "ImpactConfiguration.configValues.0x928ebfe3", "impactValues.0x928ebfe3" };
     private static readonly string[] TerrainHardness = new[] { "softDamage", "slightlyHardDamage", "moderatelyHardDamage", "hardDamage", "veryHardDamage" };
     private static readonly string[] StructureDamagePaths = new[] { "damageSetup.distribution.woodDamage", "damageSetup.distribution.stoneDamage", "damageSetup.distribution.metalDamage" };
-    private static readonly Regex GravityFactorPath = new Regex(@"physicsSetup\.gravityFactor$", RegexOptions.CultureInvariant);
     private const string ReachPath = "ImpactConfiguration.configValues.0x6c2fad6d";
     private const string HitWaitPath = "ImpactConfiguration.configValues.0xe21b4b72";
     private const string VfxParametersPath = "VfxParametersTemplateComponent.parameters.data";
@@ -604,7 +603,7 @@ public sealed partial class BetterSpellsMod : Mod
         {
             _tab = ArrowsTab;
         }
-        ui.Tooltip("Arrows and bows: damage, speed, lifetime, gravity and the arrows' effects. Applies to arrows shot afterwards.");
+        ui.Tooltip("Arrows and bows: damage, speed, lifetime and the arrows' effects. Applies to arrows shot afterwards.");
         _contentRight = Math.Max(_contentRight, ui.LastItem.MaxX);
         ui.SameLine(0f, _controlGap);
         if (ModeButton(ui, "Settings##tab", tab == SettingsTab, tabWidth))
@@ -1725,8 +1724,7 @@ public sealed partial class BetterSpellsMod : Mod
 
     // Arrows (1.6.1). A hit's damage is (power of the bow + power of the arrow) x their damage kinds, a power being the item's level
     // times its damage factor (dmgMod), so Arrow Damage and the kind's Damage multiply the arrow's factor and leave the bow's share alone.
-    // Speed is the bow's launch speed; Lifetime and Gravity are the arrows' projectile templates' (LifeTime, the colliders' gravity
-    // factor). The effects are the templates the arrows spawn: poison's debuff time on the poison projectiles, the explosions, the
+    // Speed is the bow's launch speed; Lifetime is the arrows' projectile templates' LifeTime. The effects are the templates the arrows spawn: poison's debuff time on the poison projectiles, the explosions, the
     // shroud zones and the flare's light.
     private void ApplyArrows()
     {
@@ -1752,6 +1750,20 @@ public sealed partial class BetterSpellsMod : Mod
             }
         }
         End(ofNoKind == 0 ? null : $"{ofNoKind} of no kind (All Arrows only)");
+
+        // Eternal arrows cost mana per shot instead of the arrow: the spells' ManaCost config (0xaf236ece) on the item.
+        double cost = Value(SpellCatalog.EternalArrowCostKey);
+        List<GameDataEntry> eternal = _arrowItems.FindAll(item => SpellCatalog.ArrowFamilyOf(item.Name)?.Name == "Eternal Arrows");
+        Begin($"Eternal Arrows Mana Cost {Shown(SpellCatalog.EternalArrowCostKey)}: {eternal.Count} arrows");
+        foreach (GameDataEntry item in eternal)
+        {
+            if (Has(item, SpellCatalog.ManaCostPath))
+            {
+                PutNumber(item, SpellCatalog.ManaCostPath, game => SpellRules.ManaCost((long)Math.Round(game), cost), whole: true);
+                PutTooltip(item, SpellCatalog.ManaCostTooltipLocaId, cost);
+            }
+        }
+        End();
 
         double speed = Value(SpellCatalog.ArrowSpeedKey);
         Begin($"Arrow Speed {Shown(SpellCatalog.ArrowSpeedKey)}: {_bowItems.Count} bows");
@@ -1782,22 +1794,15 @@ public sealed partial class BetterSpellsMod : Mod
             }
         }
         double lifetime = Value(SpellCatalog.ArrowLifetimeKey);
-        double gravity = Value(SpellCatalog.ArrowGravityKey);
-        Begin($"Arrow Lifetime {Shown(SpellCatalog.ArrowLifetimeKey)}, Gravity {Shown(SpellCatalog.ArrowGravityKey)}: {projectiles.Count} arrow projectiles");
-        int gravityFactors = 0;
+        Begin($"Arrow Lifetime {Shown(SpellCatalog.ArrowLifetimeKey)}: {projectiles.Count} arrow projectiles");
         foreach (GameDataEntry projectile in projectiles)
         {
             if (Has(projectile, LifetimePath))
             {
                 PutTime(projectile, LifetimePath, game => SpellRules.Multiplied(game, lifetime));
             }
-            foreach (string path in GravityFactorPaths(projectile))
-            {
-                gravityFactors++;
-                PutNumber(projectile, path, game => game * gravity);
-            }
         }
-        End($"{gravityFactors} gravity factors");
+        End();
 
         double poisonDuration = Value(SpellCatalog.PoisonArrowDurationKey);
         Begin($"Poison Arrows Poison Duration {Shown(SpellCatalog.PoisonArrowDurationKey)}: {poisonProjectiles.Count} projectiles");
@@ -1904,39 +1909,6 @@ public sealed partial class BetterSpellsMod : Mod
     private string Shown(string key)
     {
         return SpellCatalog.Setting(key).Format(Value(key));
-    }
-
-    // Each collider's gravity factor of a template (an arrow has one collider, 2.038).
-    private List<string> GravityFactorPaths(GameDataEntry template)
-    {
-        var paths = new List<string>();
-        try
-        {
-            foreach (GameDataField field in template.Fields(ColliderComponent))
-            {
-                if (GravityFactorPath.IsMatch(field.Path))
-                {
-                    paths.Add(field.Path);
-                }
-            }
-        }
-        catch (Exception error) when (IsRefusal(error))
-        {
-            Refuse(template, ColliderComponent, error.Message);
-        }
-        if (paths.Count > 0)
-        {
-            return paths;
-        }
-        for (int colliderIndex = 0; colliderIndex < MaxCollidersTried; colliderIndex++)
-        {
-            string path = string.Create(CultureInfo.InvariantCulture, $"{ColliderComponent}.colliders[{colliderIndex}].physicsSetup.gravityFactor");
-            if (Has(template, path))
-            {
-                paths.Add(path);
-            }
-        }
-        return paths;
     }
 
     // Radius: the colliders of the templates that hold the spell's area, with what follows the area (a zone's VFX size, Root's reach, the

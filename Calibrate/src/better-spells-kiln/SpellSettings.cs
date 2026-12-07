@@ -1742,11 +1742,6 @@ public sealed class SpellSettings
     [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
     public double ArrowLifetimeMultiplier { get; set; } = 1;
 
-    [ConfigKey("arrowGravityMultiplier")]
-    [Comment("Arrow Gravity. How strongly arrows fall in flight, this many times the game's; 0 flies straight. Experimental: not yet seen in game. Step 0.05.")]
-    [Range(SpellRules.MinArrowGravity, SpellRules.MaxArrowGravity, SpellRules.ArrowStep)]
-    public double ArrowGravityMultiplier { get; set; } = 1;
-
     [ConfigKey("standardArrowDamageMultiplier")]
     [Comment("Standard Arrows Damage. Wooden, Flint, Copper, Bronze, Iron and Steel arrows (pierce). Multiplies with Arrow Damage. Step 0.05.")]
     [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
@@ -1786,6 +1781,11 @@ public sealed class SpellSettings
     [Comment("Stun Arrows Damage. Multiplies with Arrow Damage. Step 0.05.")]
     [Range(SpellRules.MinArrowMultiplier, SpellRules.MaxArrowMultiplier, SpellRules.ArrowStep)]
     public double StunArrowDamageMultiplier { get; set; } = 1;
+
+    [ConfigKey("eternalArrowCostMultiplier")]
+    [Comment("Eternal Arrows Mana Cost. The mana an eternal arrow costs per shot (the game's 14 to 38 by tier), with its tooltip line. Never below 1. Step 0.05.")]
+    [Range(SpellRules.MinCost, SpellRules.MaxCost, SpellRules.CostStep)]
+    public double EternalArrowCostMultiplier { get; set; } = 1;
 
     [ConfigKey("poisonArrowPoisonMultiplier")]
     [Comment("Poison Arrows Poison Damage. The poison share of the hit (the game's half), which the poison it leaves also deals. Step 0.05.")]
