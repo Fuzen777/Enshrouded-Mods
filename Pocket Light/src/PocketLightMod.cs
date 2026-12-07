@@ -73,6 +73,15 @@ public sealed class PocketLightMod : Mod
 
     // Dusk to Dawn: dark or not at the last reading of the clock (null: not read yet in this world), and that world's session.
     private bool? _wasDark;
+    // Off in Shroud and Off in Bases: what each switch saw last, for this world session; read at most this often.
+    private ZoneSwitch _shroud = ZoneSwitch.Unknown;
+    private ZoneSwitch _base = ZoneSwitch.Unknown;
+    private uint _zoneSession;
+    private long _nextZoneReadAt;
+    private long _zoneUnknownSince;
+    private bool _zoneUnknownLogged;
+    private const long ZoneReadWaitMilliseconds = 250;
+    private const long ZoneUnknownLogMilliseconds = 15000;
     private uint _duskSession;
     private long _nextClockReadAt;
     private bool _clockMissingLogged;
@@ -153,6 +162,7 @@ public sealed class PocketLightMod : Mod
         }
 
         EntityId player = Client.LocalPlayer;
+        FollowZones(settings, player);
         FollowClock(settings, player);
         if (!_lightOn || player.IsNone)
         {
@@ -431,12 +441,108 @@ public sealed class PocketLightMod : Mod
             return;
         }
         _wasDark = dark;
+        // Dusk inside the Shroud or a base with its switch on: the light stays off, and leaving turns it on.
+        if (dark && !_lightOn && (HoldsOff(settings.OffInShroud, ref _shroud) | HoldsOff(settings.OffInBases, ref _base)))
+        {
+            Note($"Dusk to Dawn at {clock.Clock}: dusk, the light goes on once you leave the Shroud or the base");
+            return;
+        }
         if (dark != _lightOn)
         {
             _lightOn = dark;
             Remember(_lightOn);
             Note($"Dusk to Dawn at {clock.Clock}: {(dark ? "dusk, the light goes on" : "it is light again, the light goes off")}");
         }
+    }
+
+    // A zone switch that keeps the light off while the player is inside: it then turns the light on when they leave.
+    private static bool HoldsOff(bool enabled, ref ZoneSwitch zone)
+    {
+        if (!enabled || zone.WasInside != true)
+        {
+            return false;
+        }
+        zone = zone with { SwitchedOff = true };
+        return true;
+    }
+
+    // Off in Shroud and Off in Bases, from the local player's states (the game's InFog, and Kiln's flame altar zones). A switch turned off, a new
+    // world or no player starts it over, so the first reading in a world counts as entering.
+    private void FollowZones(LightSettings settings, EntityId player)
+    {
+        uint session = Client.ClientWorldSession;
+        if (player.IsNone || session != _zoneSession)
+        {
+            _zoneSession = session;
+            _shroud = _base = ZoneSwitch.Unknown;
+            _zoneUnknownSince = 0;
+        }
+        if (player.IsNone)
+        {
+            return;
+        }
+        if (!settings.OffInShroud)
+        {
+            _shroud = ZoneSwitch.Unknown;
+        }
+        if (!settings.OffInBases)
+        {
+            _base = ZoneSwitch.Unknown;
+        }
+        if (!settings.OffInShroud && !settings.OffInBases)
+        {
+            return;
+        }
+        long now = Environment.TickCount64;
+        if (now < _nextZoneReadAt)
+        {
+            return;
+        }
+        _nextZoneReadAt = now + ZoneReadWaitMilliseconds;
+        bool known = true;
+        if (settings.OffInShroud)
+        {
+            _shroud = FollowZone(_shroud, player, PlayerStateId.InShroud, "the Shroud", ref known);
+        }
+        if (settings.OffInBases)
+        {
+            _base = FollowZone(_base, player, PlayerStateId.InBase, "a base", ref known);
+        }
+        if (known)
+        {
+            _zoneUnknownSince = 0;
+        }
+        else if (_zoneUnknownSince == 0)
+        {
+            _zoneUnknownSince = now;
+        }
+        else if (!_zoneUnknownLogged && now - _zoneUnknownSince > ZoneUnknownLogMilliseconds)
+        {
+            _zoneUnknownLogged = true;
+            Log.Warn($"Off in Shroud / Off in Bases: Kiln can't tell here whether you are in the Shroud or a base ({(PlayerStates.Available ? "the state reads unknown" : "player states are not available")}); the light is left as it is");
+        }
+    }
+
+    private ZoneSwitch FollowZone(ZoneSwitch zone, EntityId player, PlayerStateId state, string where, ref bool known)
+    {
+        bool? inside = null;
+        try
+        {
+            inside = PlayerStates.Available ? PlayerStates.Check(player, state) : null;
+        }
+        catch (Exception error) when (error is NotSupportedException or InvalidOperationException)
+        {
+            inside = null;
+        }
+        known &= inside != null;
+        ZoneSwitch next = LightRules.FollowZone(zone, inside, _lightOn, out ZoneChange change);
+        if (change != ZoneChange.None)
+        {
+            _lightOn = change == ZoneChange.TurnOn;
+            Remember(_lightOn);
+            Note(_lightOn ? $"left {where}: the light goes back on" : $"entered {where}: the light goes off");
+        }
+        return next;
     }
 
     // Writes Light On to the settings file, so the light starts as it was left. Kiln changes settings on its own thread; if that never

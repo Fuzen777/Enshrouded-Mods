@@ -19,6 +19,7 @@
     <Reference Include="Kiln.Client" HintPath="$(KilnHost)\Kiln.Client.dll" Private="false" />
     <Reference Include="Kiln.Game" HintPath="$(KilnHost)\Kiln.Game.dll" Private="false" />
     <Reference Include="Kiln.Items" HintPath="$(KilnHost)\Kiln.Items.dll" Private="false" />
+    <Reference Include="Kiln.Players" HintPath="$(KilnHost)\Kiln.Players.dll" Private="false" />
     <Reference Include="Kiln.Time" HintPath="$(KilnHost)\Kiln.Time.dll" Private="false" />
     <Reference Include="Kiln.Ui" HintPath="$(KilnHost)\Kiln.Ui.dll" Private="false" />
     <Reference Include="Kiln.Vfx" HintPath="$(KilnHost)\Kiln.Vfx.dll" Private="false" />

@@ -98,6 +98,10 @@ internal sealed class SettingsWindow : IDisposable
         Slider(ui, "Area Brightness", LightRules.AreaBrightnessKey, current.AreaBrightness, LightRules.MinAreaBrightnessPercent, LightRules.MaxAreaBrightnessPercent, LightRules.AreaBrightnessStepPercent, "%.0f%%");
         Toggle(ui, "Dusk to Dawn", LightRules.DuskToDawnKey, current.DuskToDawn);
         ui.Tooltip("On at dusk, off once it is light again");
+        Toggle(ui, "Off in Shroud", LightRules.OffInShroudKey, current.OffInShroud);
+        ui.Tooltip("Off on entering the Shroud, on again on leaving");
+        Toggle(ui, "Off in Bases", LightRules.OffInBasesKey, current.OffInBases);
+        ui.Tooltip("Off on entering a base, on again on leaving");
     }
 
     private void Toggle(UiDraw ui, string label, string key, bool current)

@@ -1,7 +1,7 @@
 {
   "id": "pocket-light",
   "name": "Pocket Light",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "A light that follows your character, with nothing to equip: press K to switch it on or off, Shift+F5 for its settings. Brightness, radius, color, flicker and position are settings, with an optional area light and Dusk to Dawn.",
   "authors": [
     "Fuzen777"

@@ -12,6 +12,21 @@ public readonly record struct AreaLook(float Brightness, float RadiusMeters, byt
 /// <summary>A color the settings window offers as a swatch.</summary>
 public readonly record struct ColorPreset(string Name, string Hex);
 
+/// <summary>What an Off in Shroud or Off in Bases switch did last: whether the player was inside (null: not known yet), and whether it was this switch
+/// that turned the light off, so leaving turns it back on only then.</summary>
+public readonly record struct ZoneSwitch(bool? WasInside, bool SwitchedOff)
+{
+    public static readonly ZoneSwitch Unknown = new(null, false);
+}
+
+/// <summary>What a zone switch does to the light at one reading.</summary>
+public enum ZoneChange
+{
+    None,
+    TurnOff,
+    TurnOn,
+}
+
 /// <summary>One light of the area grid, in grid steps from the world's origin (multiply by <see cref="LightRules.AreaSpacingMeters"/>).</summary>
 public readonly record struct GridSpot(long X, long Z);
 
@@ -91,6 +106,8 @@ public static class LightRules
     public const string AreaHeightKey = "areaHeightMeters";
     public const string AreaBrightnessKey = "areaBrightness";
     public const string DuskToDawnKey = "duskToDawn";
+    public const string OffInShroudKey = "offInShroud";
+    public const string OffInBasesKey = "offInBases";
 
     /// <summary>The settings window's swatches: the lantern's orange, then Radiance's nine colors.</summary>
     public static readonly ColorPreset[] ColorPresets =
@@ -268,6 +285,42 @@ public static class LightRules
     {
         double now = ((hours % 24.0) + 24.0) % 24.0;
         return now >= nightStartHours - TwilightHours || now < dayStartHours + TwilightHours;
+    }
+
+    /// <summary>
+    /// Off in Shroud and Off in Bases: entering the zone (or being in it at the first reading) turns the light off once; leaving turns it back on
+    /// once, only if entering is what turned it off. Turning the light on by hand inside makes it the player's: leaving then changes nothing.
+    /// An unknown reading (null) changes nothing.
+    /// </summary>
+    public static ZoneSwitch FollowZone(ZoneSwitch state, bool? inside, bool lightOn, out ZoneChange change)
+    {
+        change = ZoneChange.None;
+        if (inside == null)
+        {
+            return state;
+        }
+        if (inside.Value && state.WasInside != true)
+        {
+            if (lightOn)
+            {
+                change = ZoneChange.TurnOff;
+                return new ZoneSwitch(true, true);
+            }
+            return new ZoneSwitch(true, false);
+        }
+        if (!inside.Value && state.WasInside == true)
+        {
+            if (state.SwitchedOff && !lightOn)
+            {
+                change = ZoneChange.TurnOn;
+            }
+            return new ZoneSwitch(false, false);
+        }
+        if (inside.Value && lightOn)
+        {
+            return new ZoneSwitch(true, false);
+        }
+        return state with { WasInside = inside.Value };
     }
 
     /// <summary>On or off after the toggle key was pressed this many times.</summary>

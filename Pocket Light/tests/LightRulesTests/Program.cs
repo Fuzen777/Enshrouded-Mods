@@ -107,6 +107,31 @@ Check(LightRules.PresetOf(LightRules.DefaultColor) == 0, "the default color is t
 Check(LightRules.PresetOf("#96BEFF") == 5 && LightRules.PresetOf("96beff") == 5, "a swatch is found whatever the case or #");
 Check(LightRules.PresetOf("#123456") == -1 && LightRules.PresetOf("blue") == -1, "other colors and non-colors are no swatch");
 
+// Off in Shroud / Off in Bases: off once on entering, on again on leaving only if entering turned it off; the player's own switch inside wins.
+ZoneSwitch zone = ZoneSwitch.Unknown;
+zone = LightRules.FollowZone(zone, false, true, out ZoneChange change);
+Check(change == ZoneChange.None && zone.WasInside == false, "starting outside changes nothing");
+zone = LightRules.FollowZone(zone, true, true, out change);
+Check(change == ZoneChange.TurnOff && zone.SwitchedOff, "entering with the light on turns it off");
+zone = LightRules.FollowZone(zone, true, false, out change);
+Check(change == ZoneChange.None, "staying inside changes nothing");
+zone = LightRules.FollowZone(zone, false, false, out change);
+Check(change == ZoneChange.TurnOn && !zone.SwitchedOff, "leaving turns it back on");
+zone = LightRules.FollowZone(ZoneSwitch.Unknown, true, true, out change);
+Check(change == ZoneChange.TurnOff, "being inside at the first reading counts as entering");
+zone = LightRules.FollowZone(new ZoneSwitch(false, false), true, false, out change);
+Check(change == ZoneChange.None && !zone.SwitchedOff, "entering with the light already off changes nothing");
+zone = LightRules.FollowZone(zone, false, false, out change);
+Check(change == ZoneChange.None, "and leaving then leaves it off");
+zone = LightRules.FollowZone(new ZoneSwitch(false, false), true, true, out _);
+zone = LightRules.FollowZone(zone, true, true, out change);
+Check(change == ZoneChange.None && !zone.SwitchedOff, "turning it on by hand inside makes it the player's");
+zone = LightRules.FollowZone(zone, true, false, out _);
+zone = LightRules.FollowZone(zone, false, false, out change);
+Check(change == ZoneChange.None, "then switched off by hand inside, leaving leaves it off");
+ZoneSwitch held = new(true, true);
+Check(LightRules.FollowZone(held, null, false, out change) == held && change == ZoneChange.None, "an unknown reading changes nothing");
+
 // The toggle key: an odd number of presses in one step switches, an even number doesn't.
 Check(LightRules.AfterPresses(true, 0), "no press leaves the light on");
 Check(!LightRules.AfterPresses(true, 1), "one press switches the light off");

@@ -6,6 +6,23 @@ How it works: it plays the game's light-only effect (`826ea0d6-2181-4fea-8aba-34
 
 `Scripts\Build.ps1` runs the tests, builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\pocket-light`; `-Install` copies it to `<game>\kiln\mods\pocket-light`, where Kiln loads it as a drop-in (game closed).
 
+## 1.0.5
+
+- Two new settings, in the window and in Kiln's settings, both off by default:
+
+  | Setting | What it does |
+  | --- | --- |
+  | Off in Shroud | Entering the Shroud switches the light off once; leaving switches it back on, if entering is what switched it off |
+  | Off in Bases | The same for a base (inside a Flame Altar's area), so a base's own lighting shows |
+
+- Toggle Light still works inside: switched on by hand there, the light is yours and leaving changes nothing. Being inside when a world loads counts as entering. The Area Light follows Light On, so it goes off and on with it.
+- With Dusk to Dawn on, dusk inside the Shroud or a base (with its switch on) keeps the light off, and leaving switches it on.
+- Where the player is comes from Kiln's player states (`PlayerStates.Check(Client.LocalPlayer, InShroud / InBase)`: the game's own InFog, and Kiln's flame altar zones). If Kiln can't tell, kiln.log says so once and the light is left alone.
+- `tests\LightRulesTests` checks entering, leaving, the first reading, a light switched by hand inside and an unknown reading.
+
+> [!note]
+> Not yet checked in game, nor in a world someone else hosts (InBase is worked out from Kiln's base list, which a joined client may not have).
+
 ## 1.0.4
 
 - The settings window no longer blurs and dims the world behind it, so the light can be tuned while looking at it.
