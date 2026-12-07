@@ -8,7 +8,7 @@ through Kiln, and a key (K by default) switches it. Brightness, radius, color, p
 Dawn are settings (kiln config pocket-light-client.json), applied while playing.
 
 The script runs the light rule tests (tests\LightRulesTests), builds src\ against Kiln's assemblies in <game>\kiln\host, and puts the
-mod folder in dist\pocket-light (kiln.mod.json, PocketLight.dll and its pdb).
+mod folder in dist\pocket-light (kiln.mod.json, PocketLight.dll and its pdb, and blocks\area-light.json, the area light's effect).
 
 With -Install it copies that folder to <game>\kiln\mods\pocket-light, where Kiln loads it as a drop-in (the profile allows Kiln
 drop-ins). The game must be closed.
@@ -43,6 +43,9 @@ Copy-Item $manifestPath $modRoot
 foreach ($name in "$($manifest.entryAssembly)", [IO.Path]::ChangeExtension($manifest.entryAssembly, '.pdb')) {
     Copy-Item (Join-Path $buildRoot $name) $modRoot
 }
+# The mod's Kiln-built effects (the area light), read by Kiln at the game's start.
+$blocksRoot = Join-Path $sourceRoot 'blocks'
+if (Test-Path $blocksRoot) { Copy-Item $blocksRoot (Join-Path $modRoot 'blocks') -Recurse }
 Write-Host "Built $modRoot ($($manifest.name) $($manifest.version))"
 
 if ($Install) {

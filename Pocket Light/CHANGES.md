@@ -2,9 +2,24 @@
 
 A Kiln mod (id `pocket-light`, C#, `src\`, side "client") that puts a light on your character with nothing to equip. Made after Hands-Free Lantern (Nexus 235) had to be disabled: its startup step and the content mod of Elixir Well Infestations both rewrite the game's English texts, and ShroudForge's startup pass fails when two mods do that. Pocket Light takes no part in that pass, adds no item and writes nothing to saves.
 
-How it works: it plays the game's light-only effect (`826ea0d6-2181-4fea-8aba-3491cd40c39d`, a point light with no flame, the effect the Radiance mod uses) on the local player's character through Kiln's `Vfx.PlayOn`, which attaches it so it moves with the character. The effect's own parameters carry the settings: `light_intensity`, `light_radius`, `light_color`, `light_flicker_speed` and `distance_fade_far_start` (Far Fade; the name was recovered from its hash `0x698087fc`, its partner `distance_fade_far_distance` is `0x3e69575b`). Area Light plays the same effect at 25 world positions (`Vfx.PlayAt`, moved with `Vfx.Move`), found from the character's position in the client's world (`ClientItems.Position`); Dusk to Dawn reads the client's clock (`ClientTime`). 1.0.0 used the lit small lantern's effect (`ca49de18-616f-4b87-8c00-19efe3f027bb`) with its flame shrunk.
+How it works: it plays the game's light-only effect (`826ea0d6-2181-4fea-8aba-3491cd40c39d`, a point light with no flame, the effect the Radiance mod uses) on the local player's character through Kiln's `Vfx.PlayOn`, which attaches it so it moves with the character. The effect's own parameters carry the settings: `light_intensity`, `light_radius`, `light_color`, `light_flicker_speed` and `distance_fade_far_start` (Far Fade; the name was recovered from its hash `0x698087fc`, its partner `distance_fade_far_distance` is `0x3e69575b`). Area Light plays the mod's own light-only effect (`blocks\area-light.json`, built by Kiln; since 1.0.2) at 25 world positions (`Vfx.PlayAt`, moved with `Vfx.Move`), found from the character's position in the client's world (`ClientItems.Position`); Dusk to Dawn reads the client's clock (`ClientTime`). 1.0.0 used the lit small lantern's effect (`ca49de18-616f-4b87-8c00-19efe3f027bb`) with its flame shrunk.
 
 `Scripts\Build.ps1` runs the tests, builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\pocket-light`; `-Install` copies it to `<game>\kiln\mods\pocket-light`, where Kiln loads it as a drop-in (game closed).
+
+## 1.0.2
+
+- A settings window, **Shift+F5** (Open Settings in the Kiln menu's Keys tab, or the Open Settings Window button on the mod's page): every setting in four sections (Light, Color, Position, Extras), in Kiln's game-look widgets. Changes go through the mod's config, so the Kiln menu, the file and the light follow at once; a slider drag is saved when it ends. Escape closes it, and Kiln remembers where it was and its size.
+- Color has swatches in the window: a preview of the current color next to its hex code, and ten swatches (Lantern, then Radiance's Torch, Candle, Warm White, White, Moonlight, Ice Blue, Emerald, Violet, Crimson). The chosen one is outlined.
+- Kiln's settings form can't put swatches next to a text setting: its swatches are only for a setting whose options are a list (an enum), so the hex code there stays a text field.
+- Sliders snap: Brightness and Radius by 1, in Kiln's settings and the window; Height and Forward by 0.1 m, Flicker by 0.1, Far Fade by 5 m. Radius, Height, Forward and Far Fade show "m" after the number. A value typed or saved off the step is kept as it is.
+- Area Light no longer shows small bright dots: the game's light-only effect draws a glow sprite (its `vfx_glow_soft` texture on a camera-facing quad) besides its light, and none of its parameters with a known name hides it. The grid now uses an effect of the mod's own, `blocks\area-light.json`, which Kiln builds at the game's start: a point light and nothing else (60 m, scaled down to the Radius setting; color and brightness set per light). If Kiln doesn't know it or it fails to start, the grid goes back to the game's effect, dots included, and kiln.log says why. The character's own light keeps the game's effect.
+- Mod API 0.2.37 (Kiln 0.2.0-dev.32.9 or later) for the window's widgets and the units.
+- `tests\LightRulesTests` also checks the slider steps, the color text the window writes and the swatches.
+
+> [!note]
+> Not yet checked in game. In `kiln\logs\kiln.log`: `loaded 1.0.2: K switches the light, …; Shift+F5 opens the settings window`. With Area Light on: `Area Light uses Kiln's own light effect (no glow sprite)`, or a line saying why it uses the game's effect instead.
+>
+> Kiln's own effects have not been seen in a game yet (its docs say so): whether the area light's brightness matches 1.0.1's at the same setting, and whether the scale changes its radius, are not known until tried.
 
 ## 1.0.1
 

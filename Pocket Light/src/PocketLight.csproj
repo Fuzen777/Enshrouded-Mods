@@ -8,6 +8,8 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- Kiln's game-look widgets and the Unit of [Range] (mod API 0.2.35+). -->
+    <NoWarn>$(NoWarn);KILNX033</NoWarn>
     <!-- Kiln's own assemblies load from kiln\host at run time: reference them, never copy them. -->
     <KilnHost Condition="'$(KilnHost)' == ''">D:\SteamLibrary\steamapps\common\Enshrouded\kiln\host</KilnHost>
   </PropertyGroup>

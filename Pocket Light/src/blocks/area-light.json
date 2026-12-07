@@ -1,0 +1,10 @@
+{
+  // Pocket Light's area light: a point light and nothing else, so no glow sprite shows where each light stands.
+  // Played at 25 world spots; the mod scales it to the Radius setting (scale = radius / 60) and sets its color and brightness per play.
+  "format": 1,
+  "vfx": {
+    "area_light": {
+      "light": { "color": "#ffffff", "radius": 60, "brightness": 60 }
+    }
+  }
+}

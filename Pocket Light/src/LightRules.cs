@@ -9,6 +9,9 @@ public readonly record struct LightLook(float Brightness, float RadiusMeters, by
 /// <summary>What each light of the area grid looks like: brightness and radius on the area's own scale, steady.</summary>
 public readonly record struct AreaLook(float Brightness, float RadiusMeters, byte Red, byte Green, byte Blue, float FarFadeMeters);
 
+/// <summary>A color the settings window offers as a swatch.</summary>
+public readonly record struct ColorPreset(string Name, string Hex);
+
 /// <summary>One light of the area grid, in grid steps from the world's origin (multiply by <see cref="LightRules.AreaSpacingMeters"/>).</summary>
 public readonly record struct GridSpot(long X, long Z);
 
@@ -19,12 +22,14 @@ public static class LightRules
     public const double MinBrightness = 0.0;
     public const double MaxBrightness = 50.0;
     public const double DefaultBrightness = 10.0;
+    public const double BrightnessStep = 1.0;
     /// <summary>A held torch's brightness: the unit of the area light's curve.</summary>
     public const double TorchBrightness = 15.0;
 
     public const double MinRadiusMeters = 1.0;
     public const double MaxRadiusMeters = 100.0;
     public const double DefaultRadiusMeters = 25.0;
+    public const double RadiusStepMeters = 1.0;
 
     /// <summary>The small lantern's orange.</summary>
     public const string DefaultColor = "#f7995c";
@@ -33,6 +38,8 @@ public static class LightRules
     public const double MinHeightMeters = 0.0;
     public const double MaxHeightMeters = 3.0;
     public const double DefaultHeightMeters = 1.4;
+    /// <summary>Height and Forward move in 10 cm steps.</summary>
+    public const double PositionStepMeters = 0.1;
 
     public const double MinForwardMeters = -2.0;
     public const double MaxForwardMeters = 2.0;
@@ -42,11 +49,13 @@ public static class LightRules
     public const double MinFlicker = 0.0;
     public const double MaxFlicker = 5.0;
     public const double DefaultFlicker = 1.0;
+    public const double FlickerStep = 0.1;
 
     // How far from the camera the light starts to fade out; it is gone 25 m farther. The effect ships with 50.
     public const double MinFarFadeMeters = 10.0;
     public const double MaxFarFadeMeters = 300.0;
     public const double DefaultFarFadeMeters = 50.0;
+    public const double FarFadeStepMeters = 5.0;
 
     // The area light: a 5 x 5 grid of steady lights 12 m apart, fixed to the world so it does not swim as the player walks, 2.4 m over the player's feet.
     public const int AreaSide = 5;
@@ -59,6 +68,69 @@ public static class LightRules
 
     /// <summary>Dusk starts this long before nightfall and dawn ends this long after daybreak, in game hours (45 game minutes).</summary>
     public const double TwilightHours = 0.75;
+
+    /// <summary>The settings' keys in the config file, as the settings window writes them.</summary>
+    public const string LightOnKey = "lightOn";
+    public const string BrightnessKey = "brightness";
+    public const string RadiusKey = "radiusMeters";
+    public const string ColorKey = "color";
+    public const string HeightKey = "heightMeters";
+    public const string ForwardKey = "forwardMeters";
+    public const string FlickerKey = "flicker";
+    public const string FarFadeKey = "farFadeMeters";
+    public const string AreaLightKey = "areaLight";
+    public const string DuskToDawnKey = "duskToDawn";
+
+    /// <summary>The settings window's swatches: the lantern's orange, then Radiance's nine colors.</summary>
+    public static readonly ColorPreset[] ColorPresets =
+    [
+        new("Lantern", "#f7995c"),
+        new("Torch", "#ff8958"),
+        new("Candle", "#ffaa5a"),
+        new("Warm White", "#ffd6aa"),
+        new("White", "#ffffff"),
+        new("Moonlight", "#96beff"),
+        new("Ice Blue", "#78dcff"),
+        new("Emerald", "#50ff8c"),
+        new("Violet", "#b46eff"),
+        new("Crimson", "#ff3c32"),
+    ];
+
+    /// <summary>"#rrggbb" in lower case, as the settings window writes a color.</summary>
+    public static string FormatColor(byte red, byte green, byte blue)
+    {
+        return string.Create(CultureInfo.InvariantCulture, $"#{red:x2}{green:x2}{blue:x2}");
+    }
+
+    /// <summary>The swatch a color text is, or -1 when it is none of them (or not a color).</summary>
+    public static int PresetOf(string? color)
+    {
+        if (!TryParseColor(color, out byte red, out byte green, out byte blue))
+        {
+            return -1;
+        }
+        for (int i = 0; i < ColorPresets.Length; i++)
+        {
+            TryParseColor(ColorPresets[i].Hex, out byte presetRed, out byte presetGreen, out byte presetBlue);
+            if (presetRed == red && presetGreen == green && presetBlue == blue)
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /// <summary>A slider's value on its step, as the settings window writes it: the nearest min + n * step, inside the range.</summary>
+    public static double OnStep(double value, double minimum, double maximum, double step)
+    {
+        if (double.IsNaN(value))
+        {
+            return minimum;
+        }
+        double steps = Math.Round((Math.Clamp(value, minimum, maximum) - minimum) / step, MidpointRounding.AwayFromZero);
+        // Rounded again to the step's own decimals, so 0.1 steps give 1.4 and not 1.4000000000000001.
+        return Math.Clamp(Math.Round(minimum + steps * step, 6), minimum, maximum);
+    }
 
     /// <summary>Reads "#rrggbb" or "#rgb", with or without the "#", in either case.</summary>
     public static bool TryParseColor(string? text, out byte red, out byte green, out byte blue)

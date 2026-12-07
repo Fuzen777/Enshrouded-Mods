@@ -86,6 +86,19 @@ Check(!LightRules.IsDark(6.75, 6, 18), "6:45 is light again");
 Check(LightRules.IsDark(24.5, 6, 18) && !LightRules.IsDark(-12, 6, 18), "hours outside 0 to 24 wrap round");
 Check(LightRules.IsDark(19.8, 7, 20.5) && !LightRules.IsDark(7.8, 7, 20.5), "another day length moves dusk and dawn with it");
 
+// The settings window: sliders land on their steps, swatches are known colors.
+Check(LightRules.OnStep(12.4, 0, 50, 1) == 12 && LightRules.OnStep(12.5, 0, 50, 1) == 13, "Brightness snaps to whole numbers");
+Check(LightRules.OnStep(24.7, 1, 100, 1) == 25 && LightRules.OnStep(0, 1, 100, 1) == 1, "Radius snaps to whole meters inside its range");
+Check(LightRules.OnStep(1.43, 0, 3, 0.1) == 1.4 && LightRules.OnStep(-0.26, -2, 2, 0.1) == -0.3, "Height and Forward snap to 10 cm, without float noise");
+Check(LightRules.OnStep(52, 10, 300, 5) == 50 && LightRules.OnStep(1000, 10, 300, 5) == 300, "Far Fade snaps to 5 m and stays in range");
+Check(LightRules.OnStep(double.NaN, 0, 5, 0.1) == 0, "not a number gives the minimum");
+Check(LightRules.FormatColor(0xf7, 0x99, 0x5c) == "#f7995c", "colors are written #rrggbb in lower case");
+Check(LightRules.ColorPresets.Length == 10 && LightRules.ColorPresets.All(preset => LightRules.TryParseColor(preset.Hex, out _, out _, out _)), "the ten swatches are all colors");
+Check(LightRules.ColorPresets.Select(preset => preset.Name).Distinct().Count() == 10, "every swatch has its own name");
+Check(LightRules.PresetOf(LightRules.DefaultColor) == 0, "the default color is the Lantern swatch");
+Check(LightRules.PresetOf("#96BEFF") == 5 && LightRules.PresetOf("96beff") == 5, "a swatch is found whatever the case or #");
+Check(LightRules.PresetOf("#123456") == -1 && LightRules.PresetOf("blue") == -1, "other colors and non-colors are no swatch");
+
 // The toggle key: an odd number of presses in one step switches, an even number doesn't.
 Check(LightRules.AfterPresses(true, 0), "no press leaves the light on");
 Check(!LightRules.AfterPresses(true, 1), "one press switches the light off");

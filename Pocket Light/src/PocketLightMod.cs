@@ -23,10 +23,19 @@ public sealed class PocketLightMod : Mod
     private const string ColorParameter = "light_color";
     private const string FlickerParameter = "light_flicker_speed";
     private const string FarFadeParameter = "distance_fade_far_start";
+    // The area light's own effect, built by Kiln from blocks\area-light.json: a point light and nothing else, so no glow sprite shows where each
+    // light stands (the game's light-only effect draws one). Its radius is 60 m, scaled down per play; color and brightness are per-play factors.
+    private static readonly VfxId KilnAreaLight = VfxId.Named("pocket-light", "area_light");
+    private const float KilnAreaRadiusMeters = 60f;
+    private const float KilnAreaBrightness = 60f;
+    private const string KilnColorParameter = "color";
+    private const string KilnBrightnessParameter = "brightness";
+
+    private const string WindowBindingId = "pocket-light.window";
+    private const string WindowDefaultKey = "Shift+F5";
 
     private const string ToggleBindingId = "pocket-light.toggle";
     private const string ToggleDefaultKey = "K";
-    private const string LightOnPath = "lightOn";
     // A light that went out by itself (a respawn, a new world) is started again at most this often, changed settings restart it at most this often.
     private const long LostLightWaitMilliseconds = 1000;
     private const long ChangedSettingsWaitMilliseconds = 200;
@@ -35,6 +44,9 @@ public sealed class PocketLightMod : Mod
 
     private ModConfig<LightSettings>? _settings;
     private KeyBinding? _toggleKey;
+    private KeyBinding? _windowKey;
+    private SettingsWindow? _window;
+    private IDisposable? _settingsPage;
     private bool _subscribed;
     private bool _lightOn;
     // The file's Light On as last seen, to tell a change made in the Kiln menu or the file from our own.
@@ -54,6 +66,10 @@ public sealed class PocketLightMod : Mod
     private AreaLook _areaLook;
     private long _nextAreaAt;
     private bool _areaPositionLogged;
+    // Which effect the grid is made of: Kiln's own light, unless it failed in this game (then the game's light-only effect, with its glow sprite).
+    private bool _areaOnKiln;
+    private bool _kilnAreaFailed;
+    private bool _areaEffectLogged;
 
     // Dusk to Dawn: dark or not at the last reading of the clock (null: not read yet in this world), and that world's session.
     private bool? _wasDark;
@@ -71,9 +87,15 @@ public sealed class PocketLightMod : Mod
             return;
         }
         _toggleKey = KeyBindings.Register(ToggleBindingId, ToggleDefaultKey, null, "Toggle Light", Context.Info.Name);
+        if (Ui.Available)
+        {
+            _window = new SettingsWindow(_settings, Context.Scheduler, Log);
+            _windowKey = KeyBindings.Register(WindowBindingId, WindowDefaultKey, _window.Toggle, "Open Settings", Context.Info.Name);
+            _settingsPage = Ui.AddConfigPage(Context.Info.Id, DrawSettingsPage);
+        }
         Client.Tick += OnClientTick;
         _subscribed = true;
-        Log.Info($"loaded {Context.Info.Version}: {_toggleKey.Key} switches the light, which starts {(_lightOn ? "on" : "off")}");
+        Log.Info($"loaded {Context.Info.Version}: {_toggleKey.Key} switches the light, which starts {(_lightOn ? "on" : "off")}{(_windowKey == null ? ", no settings window (Kiln's UI is not available)" : $"; {_windowKey.Key} opens the settings window")}");
     }
 
     public override void OnUnload()
@@ -87,6 +109,23 @@ public sealed class PocketLightMod : Mod
         StopArea();
         _toggleKey?.Dispose();
         _toggleKey = null;
+        _windowKey?.Dispose();
+        _windowKey = null;
+        _settingsPage?.Dispose();
+        _settingsPage = null;
+        _window?.Dispose();
+        _window = null;
+    }
+
+    // Under Kiln's own controls on the mod's page in the Kiln menu: the way to the settings window.
+    private void DrawSettingsPage(UiDraw ui)
+    {
+        if (ui.Button("Open Settings Window"))
+        {
+            _window?.Show();
+        }
+        ui.SameLine();
+        ui.TextDisabled($"or {_windowKey?.Key}");
     }
 
     // The game's main thread, about 60 times a second while in a world.
@@ -233,20 +272,61 @@ public sealed class PocketLightMod : Mod
         }
         if (placed && !allRunning)
         {
+            CheckKilnArea();
             Note("an area light went out, placing the area light again");
         }
         StopArea();
+        _areaOnKiln = !_kilnAreaFailed && Vfx.IsKnown(KilnAreaLight);
+        if (!_areaEffectLogged)
+        {
+            _areaEffectLogged = true;
+            Log.Info(_areaOnKiln
+                ? "Area Light uses Kiln's own light effect (no glow sprite)"
+                : "Area Light: Kiln's own light effect is not known in this game (blocks/area-light.json missing?); using the game's light-only effect, which shows a small glow at each light");
+        }
         for (int i = 0; i < spots.Length; i++)
         {
-            _areaLights[i] = Vfx.PlayAt(LightOnly, SpotPosition(spots[i], y),
-                parameters: LightParameters(look.Brightness, look.RadiusMeters, look.Red, look.Green, look.Blue, 0f, look.FarFadeMeters),
-                lifetime: Vfx.UntilStopped);
+            _areaLights[i] = PlayAreaLight(SpotPosition(spots[i], y), look);
         }
         _areaSpots = spots;
         _areaY = y;
         _areaLook = look;
         _nextAreaAt = now + (placed && !allRunning ? LostLightWaitMilliseconds : ChangedSettingsWaitMilliseconds);
         Note($"area light round grid point ({spots[spots.Length / 2].X * LightRules.AreaSpacingMeters:0}, {spots[spots.Length / 2].Z * LightRules.AreaSpacingMeters:0}) at {y:0.#} m: {spots.Length} lights of brightness {look.Brightness:0.#}, radius {look.RadiusMeters:0.#} m");
+    }
+
+    // One light of the grid: Kiln's own light (60 m, scaled to the radius; white, tinted and brightened per play) or the game's light-only effect.
+    private VfxHandle PlayAreaLight(WorldPosition at, AreaLook look)
+    {
+        if (_areaOnKiln)
+        {
+            VfxParams kilnParameters = new VfxParams()
+                .Set(KilnColorParameter, new Color(look.Red, look.Green, look.Blue))
+                .Set(KilnBrightnessParameter, look.Brightness / KilnAreaBrightness);
+            return Vfx.PlayAt(KilnAreaLight, at, scale: look.RadiusMeters / KilnAreaRadiusMeters, parameters: kilnParameters, lifetime: Vfx.UntilStopped);
+        }
+        return Vfx.PlayAt(LightOnly, at,
+            parameters: LightParameters(look.Brightness, look.RadiusMeters, look.Red, look.Green, look.Blue, 0f, look.FarFadeMeters),
+            lifetime: Vfx.UntilStopped);
+    }
+
+    // After area lights went out: when Kiln's own light failed to start, the grid falls back to the game's effect for this session.
+    private void CheckKilnArea()
+    {
+        if (!_areaOnKiln || _kilnAreaFailed)
+        {
+            return;
+        }
+        foreach (VfxHandle light in _areaLights)
+        {
+            VfxInfo? ended = light.IsNone ? null : Vfx.Info(light);
+            if (light.IsNone || ended is { State: VfxState.Failed })
+            {
+                _kilnAreaFailed = true;
+                Log.Warn($"Area Light: Kiln's own light effect failed ({(ended == null ? "not started" : ended.Reason.ToString())}); using the game's light-only effect, which shows a small glow at each light");
+                return;
+            }
+        }
     }
 
     // Moves the lights that left the grid to its new spots, without restarting any. False when the game refused a move (the caller then places
@@ -373,7 +453,7 @@ public sealed class PocketLightMod : Mod
         {
             try
             {
-                if (!settings.TrySet(LightOnPath, lightOn, out string error))
+                if (!settings.TrySet(LightRules.LightOnKey, lightOn, out string error))
                 {
                     Log.Warn($"could not save Light On: {error}");
                 }
