@@ -4,7 +4,6 @@ Source of Fuzen777's Enshrouded mods, shared so other modders can read how they 
 
 | Mod | Loader | What it does |
 |---|---|---|
-| [Area Harvest for Eternal Harvest](Area%20Harvest%20for%20Eternal%20Harvest) | Kiln (C#) | Retired: merged into Perennial Crops 1.0.1 |
 | [Auto Doors Kiln](Auto%20Doors%20Kiln) | Kiln (C#) | Doors open and close by themselves, by sending the game's own `ToggleInteractionEvent` from an ECS program |
 | [Better Spells](Better%20Spells) | Kiln (C#) | Per-spell duration, damage, area and summon settings |
 | [Grimoire](Grimoire) | Kiln (C#) | Spells and arrows kept out of the backpack in slots of their own, equipped and listed in your own order |

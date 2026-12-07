@@ -32,7 +32,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The food and drink that can be used from a chest, with their buffs' numbers (Scripts\make_usable_items.py). -->
+    <!-- The item category tree (Scripts\make_item_categories.py) and shroudlink chestsort's chest category list. -->
     <EmbeddedResource Include="..\data\item_categories.json" LogicalName="StreamlinedLogistics.item_categories.json" />
     <EmbeddedResource Include="..\data\chestsort_categories.json" LogicalName="StreamlinedLogistics.chestsort_categories.json" />
   </ItemGroup>
