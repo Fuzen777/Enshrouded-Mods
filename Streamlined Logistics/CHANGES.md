@@ -7,10 +7,13 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 `Scripts\Build.ps1` runs the tests (`tests\ChestRulesTests`), builds against Kiln's assemblies in `<game>\kiln\host` and puts the mod in `dist\streamlined-logistics`; `-Install` copies it to `<game>\kiln\mods\streamlined-logistics`, where Kiln loads it as a drop-in (game closed).
 
 
+## 1.3.1
+
+- **Outline Through Walls is in the Settings tab** (the user, 7 Dec 2026: the changelog names it but it can't be found in game). 1.2.4 added the setting to the config file only; the Settings tab draws its rows by hand, so it never showed. It is now under Highlight, after Highlight Time.
+
 ## 1.3.0
 
-- **Nexus upload of 1.2.8** (asked 7 Dec 2026; the user tested up to 1.2.7, Choose Items is being tested): only kiln.mod.json's version changes, plus the fix below.
-- **Outline Through Walls is in the Settings tab** (the user, 7 Dec 2026: the changelog names it but it can't be found in game). 1.2.4 added the setting to the config file only; the Settings tab draws its rows by hand, so it never showed. It is now under Highlight, after Highlight Time. `Changelog.mdbbcode` covers 1.2.1 to 1.2.8. The Nexus page says your categories are filled with Choose Items.
+- **Nexus upload of 1.2.8** (asked 7 Dec 2026; the user tested up to 1.2.7, Choose Items is being tested): no code change, only kiln.mod.json's version changes. `Changelog.mdbbcode` covers 1.2.1 to 1.2.8. The Nexus page says your categories are filled with Choose Items.
 
 ## 1.2.8
 
@@ -65,7 +68,7 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 
 ## 1.2.0
 
-- **Nexus upload of 1.1.2** (asked 26 Nov 2026): no code change, the DLL is 1.1.2's (3e78810); only kiln.mod.json's version changes. `Changelog.mdbbcode` covers 1.1.1 and 1.1.2. The Nexus page says Auto Quick Deposit starts when the backpack is almost full, and that Auto Salvage waits for loot to settle.
+- **Nexus upload of 1.1.2** (asked 26 Nov 2026): no code change, the DLL is 1.1.2's (3e78810); only kiln.mod.json's version changes. `Changelog.mdbbcode` covers 1.2.1 to 1.2.8. The Nexus page says your categories are filled with Choose Items. `Changelog.mdbbcode` covers 1.1.1 and 1.1.2. The Nexus page says Auto Quick Deposit starts when the backpack is almost full, and that Auto Salvage waits for loot to settle.
 
 ## 1.1.2
 
@@ -83,7 +86,7 @@ How it works: the screen is a Kiln screen (`Ui.Screen`) drawn in the player's ga
 
 ## 1.1.0
 
-- **Nexus upload of 1.0.3** (asked 26 Nov 2026): no code change, the DLL is 1.0.3's (2e8d405); only kiln.mod.json's version changes. `Changelog.mdbbcode` covers 1.0.1 to 1.0.3. The Nexus page no longer mentions Cross-Base Storage as a way to craft (its section is now Craft From Linked Chests, and Compatibility says it isn't needed), and says Build From Linked Chests waits on a Kiln fix (report 32: the Construction Hammer and build menu show and pay nothing from linked chests on Kiln 0.2.0-dev.31.13), and that Kiln 0.2.0-dev.31.15 turns a lock's Required: Lockpick line green when the pick is in a linked chest (#147 follow-up, report 31b; before, the lock opened but the line stayed red).
+- **Nexus upload of 1.0.3** (asked 26 Nov 2026): no code change, the DLL is 1.0.3's (2e8d405); only kiln.mod.json's version changes. `Changelog.mdbbcode` covers 1.2.1 to 1.2.8. The Nexus page says your categories are filled with Choose Items. `Changelog.mdbbcode` covers 1.0.1 to 1.0.3. The Nexus page no longer mentions Cross-Base Storage as a way to craft (its section is now Craft From Linked Chests, and Compatibility says it isn't needed), and says Build From Linked Chests waits on a Kiln fix (report 32: the Construction Hammer and build menu show and pay nothing from linked chests on Kiln 0.2.0-dev.31.13), and that Kiln 0.2.0-dev.31.15 turns a lock's Required: Lockpick line green when the pick is in a linked chest (#147 follow-up, report 31b; before, the lock opened but the line stayed red).
 - The repair kit can be used from the window (Kiln's `UseItem` handles it since 0.2.0-dev.31.5, #118; the user tested it in game, 26 Nov 2026): the Nexus page lists it with the usable items and drops its known limitation and the Planned Features section; the player changelog says so.
 
 ## 1.0.3
