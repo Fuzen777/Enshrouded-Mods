@@ -2284,15 +2284,15 @@ public sealed partial class BetterSpellsMod : Mod
                     bool whole = stat.Unit == SkillUnit.Whole;
                     Func<double, double> wanted = game => stat.Kind switch
                     {
-                        SkillStatKind.Multiply => SpellRules.Multiplied(game, value),
-                        SkillStatKind.BaseAndLevel => SpellRules.Multiplied(game, value),
+                        SkillStatKind.Multiply => SpellRules.SkillMultiplied(game, value),
+                        SkillStatKind.BaseAndLevel => SpellRules.SkillMultiplied(game, value),
                         SkillStatKind.FlatAdd => game + Math.Round(value),
                         _ => game,
                     };
                     Func<double, double> wantedScale = scale => stat.Kind switch
                     {
-                        SkillStatKind.Multiply => SpellRules.Multiplied(scale, value),
-                        SkillStatKind.BaseAndLevel => SpellRules.Multiplied(scale, perLevel),
+                        SkillStatKind.Multiply => SpellRules.SkillMultiplied(scale, value),
+                        SkillStatKind.BaseAndLevel => SpellRules.SkillMultiplied(scale, perLevel),
                         // At its default the game's own per-level amount stays, whatever a later game build makes it.
                         SkillStatKind.SetPerLevel => SpellRules.Same(value, setting.Default) ? scale : Math.Round(value),
                         _ => scale,

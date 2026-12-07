@@ -254,6 +254,13 @@ public static class SpellRules
     }
 
     /// <summary>The game's value times the setting. A value of 0 or less is the game's "none" and stays.</summary>
+    /// <summary>A skill's number times its multiplier, whatever its sign: reductions are negative (Quick Charge's Charge Time is
+    /// -0.1 per level), and Multiplied leaves those as the game has them (1.6.3; before, every negative skill stat did nothing).</summary>
+    public static double SkillMultiplied(double gameValue, double multiplier)
+    {
+        return gameValue * multiplier;
+    }
+
     public static double Multiplied(double gameValue, double multiplier)
     {
         return gameValue <= 0 ? gameValue : gameValue * multiplier;

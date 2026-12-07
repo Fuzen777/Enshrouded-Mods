@@ -60,6 +60,7 @@ Check(SpellCatalog.Setting(SpellCatalog.InvulnerableTotemsKey).Format(1) == "on"
 // Values of the game.
 Check(SpellRules.Multiplied(0.33, 5) > 1.6499 && SpellRules.Multiplied(0.33, 5) < 1.6501, "a damage modifier of 0.33 at x5 is 1.65");
 Check(SpellRules.Multiplied(0, 50) == 0, "a value of 0 stays 0");
+Check(SpellRules.Same(SpellRules.SkillMultiplied(-0.1, 2.5), -0.25), "a skill reduction (Quick Charge's -10% per level) is multiplied too");
 Check(SpellRules.Divided(0.5, 2) == 0.25 && SpellRules.Divided(0.5, 1) == 0.5, "a hit wait of 0.5 s at hit rate x2 is 0.25 s");
 Check(SpellRules.LifetimeSeconds(8, 8, 10) == 80, "an 8 s totem at x10 lasts 80 s");
 Check(SpellRules.LifetimeSeconds(4, 5, 2) == 9, "Acid Cone's 4 s explosion under a 5 s tooltip lasts 9 s at x2, keeping its 1 s gap");

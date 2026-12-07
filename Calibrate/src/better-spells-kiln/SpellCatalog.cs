@@ -266,7 +266,7 @@ public sealed record SkillStat(string Section, string Skill, string Label, strin
     /// <summary>A Multiply stat's number from the game's: a chance stops at 100%.</summary>
     public double Multiplied(double game, double multiplier)
     {
-        double value = SpellRules.Multiplied(game, multiplier);
+        double value = SpellRules.SkillMultiplied(game, multiplier);
         return IsChance ? Math.Min(1.0, value) : value;
     }
 }
