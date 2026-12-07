@@ -42,8 +42,15 @@ Simply press **F3** and explore the three tabs. Spells and Gems change live, ski
   - **Gems** are categorized by Tier
   - **Skills** are laid out in a list, since there are a *lot* of them. You’ll most likely want to use the dedicated search bar : it searches both the names and the effects so "Critical" will find anything revolving around critical, not just a skill that happens to have that in its name.
     - This one is still pretty experimental, please report if anything you want to use misbehaves.
+  - **Settings** holds the mod’s own options. **Debug Mode** lists why Spell Stats can’t show a number, if you’re curious.
 - Use the ± controls or the mouse wheel to tweak the numbers. Combine them with Shift for 10 steps or Ctrl for 100 steps.
 - Every modified entry is marked by a dot so they’re easy to identify.
+
+### Spell Stats
+
+Picking a spell opens a second window next to the settings with what it actually does : hit, critical hit, crit chance, hits per cast, damage per cast, charge and fire time, and the effects it puts on. Your attributes, gear, skills and settings are all taken into account, against a target with no armor or weakness, so you can see what a tweak does without casting it.
+
+Numbers marked **~** are Calibrate’s own estimates, where Kiln can’t work them out yet ; hover one to see what it leaves out. It only works in a world you host.
 
 ### Spells
 
@@ -82,6 +89,8 @@ This tab covers what your skill tree gives you : damage bonuses, attributes, a
 
 Each skill’s card shows its in-game description with your numbers in it. If going through them one by one sounds like a chore, **Groups** set a whole family at once (all Damage Bonuses, all Resistances…).
 
+The Ranger’s bow skills are in too : **Multi Shot**, **Multi Shot Spread** and **Echoing Explosives** (chance and damage). The game’s own tooltip keeps saying 20% and 25%, since that text is set in stone ; the card in Calibrate shows the real value.
+
 Not everything was thoroughly tested since there are *a lot* of different effects, so consider it experimental.
 
 ---
@@ -90,7 +99,7 @@ Not everything was thoroughly tested since there are *a lot* of different effect
 
 ### Requirements
 
-- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.31.16 or newer**.
+- [Kiln](https://github.com/frostdev-ops/kiln) mod loader, **0.2.0-dev.31.16 or newer**. Spell Stats needs **0.2.0-dev.32.25**.
 
 ### Installation
 

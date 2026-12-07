@@ -5,6 +5,10 @@ A **Kiln mod** (`src\better-spells-kiln`, id `better-spells`, C#) that changes t
 > [!note] History
 > Up to 2.0.9 Better Spells was a Shroudforge Lua mod (called Lasting Spells until 1.0.6) that applied its settings at game start, with a companion, **Better Spells Live** (id `better-spells-live`, its own versions headed Live below, tags `better-spells-live/vX.Y.Z`), that applied some of them while playing. 3.0.0 moved every setting of both into the Kiln mod, and the two Shroudforge mods were retired. Their sources, tests, probes and build script were removed on 21 Nov 2026 and are in the repository's history under the tags `better-spells/v2.0.9` and `better-spells-live/v1.0.5`, so paths in the older entries below, such as `src\better-spells`, `tests\test_live.py` or `Scripts\Build.ps1`, name files of that history. The Kiln Proof entry below is the small mod that tested the move. The spellbook became its own mod, Grimoire, on 24 Nov 2026.
 
+## 1.6.0
+
+- **Nexus upload of 1.5.7** (asked 7 Dec 2026, after the user saw Multi Shot work at 100%): no code change; the version moved and the mod icon ships. `Changelog.mdbbcode` covers 1.5.1 to 1.5.7 (the rename, Spell Stats with its estimates, the bow skill procs, the Settings tab) and the icon. The Nexus page gains a Spell Stats section, the Settings tab, the bow skills and Spell Stats' Kiln 0.2.0-dev.32.25.
+
 ## 1.5.7 (not uploaded)
 
 - **Multi Shot and Multi Shot Spread Chance fixed** (the user's test, 7 Dec 2026: at 100% the bow still fired the game's odds): 1.5.3 found none of the bow's spawn events ("no spawn event of Multi Shot found" in kiln.log), because it read each event's requiredSkill through `GetJson`, which answers `{"value", "original", "writable"}` and not the GUID. It now reads the GUID with `Original(path).Guid`, and an event whose node can't be read is still taken by its game chance (only the Multi Shot events of these two sequences are below 1). The game's own skill tooltip keeps saying 20% and 25%: that text is fixed game text with the numbers written in, which Kiln can't rewrite; Calibrate's Skills card shows the real value. Built in the cloud container, not seen in game yet.

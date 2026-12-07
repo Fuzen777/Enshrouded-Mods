@@ -1,6 +1,16 @@
 ---
 lintDisable: [ MD041 ]
 ---
+## 1.6.0
+
+```
+Renamed - Better Spells is now Calibrate - Build Your Own Balance, since it covers spells, gems and skills. Your settings, key and window place are kept.
+Spell Stats - picking a spell opens a window next to the settings with its numbers: hit, critical hit, crit chance, hits per cast, damage per cast, charge and fire time, and the effects it puts on, with your attributes, gear, skills and settings in place. Numbers marked ~ are Calibrate's own estimates where Kiln can't work them out; hover them to see what they leave out. Only in a world you host, and needs Kiln 0.2.0-dev.32.25 or newer.
+Bow skills - new Multi Shot Chance, Multi Shot Spread Chance, Echoing Explosives Chance and Echoing Explosives Damage on the Skills tab. They apply to your next shots. The game's own skill tooltip keeps saying 20% and 25%, but the card shows the real value.
+Settings tab - a fourth tab for the mod's own options. Debug Mode lists Kiln's reason for each number Spell Stats can't show.
+Mod Icon - the mod now shows its own icon in Kiln's mod list.
+```
+
 ## 1.5.0
 
 ```
