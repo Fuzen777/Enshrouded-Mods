@@ -1,5 +1,6 @@
 ---
 bbcodeFormat: nexus
+nexusQuoteHeadings: all
 ---
 <div style="text-align: center">
 
@@ -21,7 +22,7 @@ bbcodeFormat: nexus
 
 ---
 
-Perennial Crops is my **Kiln** replacement for [Eternal Harvest](https://www.nexusmods.com/enshrouded/mods/287). Eternal Harvest worked decently well, but it didn’t play nice with other mods, so I kept having to patch it (or them) to get along, and being closed source didn’t make that any easier. This one does the same job through Kiln, and its source is open.
+Perennial Crops is my **Kiln** replacement for [Eternal Harvest](https://www.nexusmods.com/enshrouded/mods/287). Eternal Harvest worked decently well, but it didn’t play nice with other mods (since it makes a copy of crops, with their own IDs), so I kept having to patch it (or them) to get along, and being closed source didn’t make that any easier. This one does the same job through Kiln, and its source is open.
 
 Every planted crop keeps producing after you harvest it, the way bananas, coconuts and coffee already do in vanilla : harvest it, wait for it to regrow, harvest it again. No more replanting the whole field every time.
 
@@ -36,7 +37,7 @@ Every planted crop keeps producing after you harvest it, the way bananas, coconu
 - **Hide While Regrowing** (on by default) - a harvested crop shows no produce until it has some again, so you can tell which ones are ready.
 - **Growth Time** and **Regrowth Time** - 10 minutes each by default. Growth Time only applies with **Sync Growth Time** on; off, everything grows at the game’s own pace.
 
-These settings are read when the game starts, so a change applies at the next start. The window says so.
+These settings are read when the game starts, so a change applies at the next start.
 
 ### Area Harvest
 
@@ -85,7 +86,7 @@ Every player joining your world needs Kiln and this mod. Area harvest, Hit Plant
 ### Known Limitations
 
 - Artichokes stay one-shot : their harvest is random, and a regrowing crop can only give a fixed one.
-- Some crops share their ripe stage with the wild plant (cattails, reed, pumpkin, yellow fog mushroom, the wetland and Albaneve crops), so wild ones of those kinds regrow as well instead of disappearing. This is a Kiln limitation : a private copy for planted crops needs Kiln to support it first.
+- Some crops share their ripe stage with the wild plant (cattails, reed, pumpkin, yellow fog mushroom, the wetland and Albaneve crops), so wild ones of those kinds regrow as well instead of disappearing. This is a Kiln limitation : a private copy for planted crops needs Kiln to support it first. That being said, it’s hardly an issue : wild plants are already regenerated on a timer anyway.
 
 ---
 
