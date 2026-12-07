@@ -1,6 +1,21 @@
 # Focus Gain
 
-Shroudforge Lua mod that makes felling axes, pickaxes and, if you want, weapons give more focus per hit, so their special abilities are ready sooner, and widens the reach of the felling axe special ability. Called Tool Focus until 1.0.1; its id is still `tool-focus`. Source in `src\tool-focus`, Vortex zip in `dist`, test in `tests`, Nexus page text in `Nexus Page.mdbbcode`.
+Kiln mod (since 2.0.0) that makes felling axes, pickaxes and weapons give more focus per hit, so their special abilities are ready sooner, widens the felling axe spin, can make specials cheaper and gives focus for kills. Source in `src\focus-gain-kiln` (id `focus-gain`), built and installed by `Scripts\Build-Kiln.ps1` (`-Install`). Up to 1.0.5 it was a Shroudforge Lua mod (id `tool-focus`, called Tool Focus until 1.0.1); that source stays in `src\tool-focus`, with its test in `tests` and its Vortex zips in `dist`. Nexus page text in `Nexus Page.mdbbcode`.
+
+## 2.0.0
+
+- **Rebuilt on Kiln.** Every setting now applies while playing, in the Kiln menu (Mods, Focus Gain) or in the kiln config `focus-gain.json`: focus from the next hit, the spin from the next spin, costs from the next special. No restart. Every value is this mod's layer over the game's own, so a setting at 1 (or unloading the mod) gives the game's value back.
+- **One focus multiplier per kind of gear** (1 to 20, steps of 0.5), replacing Tool Focus Multiplier and Weapon Focus Multiplier: **Felling Axe Focus Multiplier** (default 3), **Pickaxe Focus Multiplier** (3), **Melee Focus Multiplier** (2: swords, axes, maces, hammers, greatswords, daggers), **Bow Focus Multiplier** (2), **Magic Focus Multiplier** (2: staffs and wands), **Unarmed Focus Multiplier** (2). The kind comes from the item's name, equipment slot and animation set (build 26430625: 8 axes, 8 pickaxes, 326 melee, 62 bows, 107 staffs and wands, the fists). Focus per hit is rounded to a whole number and never drops below the game's.
+- **Felling Axe Special Range** kept (1 to 4, steps of 0.5, default 2): the spin's box hits get wider and taller, with a new physics shape key per size (as Better Spells does for spheres).
+- New **Weapon Special Cost Multiplier** and **Tool Special Cost Multiplier** (0.1 to 1, steps of 0.05, default 1): the focus a special costs. Weapon specials pay through the cost item `Ability_SpecialAbility`, felling axe and pickaxe specials through `Ability_SpecialAbility_Tools`; both cost 100 (`SpecialAbilityCost`, config `0x2de5f1f5`). Whether the game lets a special start with a partly filled bar is still to be seen in game.
+- New **Focus On Kill** (0 to 100, default 0 = off): the player who lands the killing blow on an enemy or animal gets that much focus, through the game's attribute code. Only where the world runs (single player or a world you host).
+- The pickaxe smash radius stays out (see 1.0.3 to 1.0.5).
+- The log (`kiln\logs\kiln.log`, tag focus-gain) has one line per kind with each game value and what it became, one for the spin's reach, one per cost and the first few Focus On Kill grants.
+
+> [!warning]
+> Switch off or remove the Shroudforge version (`mods\tool-focus`) before using 2.0.0: both together multiply focus twice. `Build-Kiln.ps1 -Install` sets it to `"enabled": false` in place. Settings don't carry over from Shroudforge's F9 menu.
+
+---
 
 ## 1.0.5
 
