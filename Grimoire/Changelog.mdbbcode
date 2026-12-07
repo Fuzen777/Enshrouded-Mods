@@ -1,6 +1,12 @@
 ---
 lintDisable: [ MD041 ]
 ---
+## 1.3.0
+
+```
+Mod Icon - the mod now shows its own icon in Kiln's mod list.
+```
+
 ## 1.2.5
 
 ```

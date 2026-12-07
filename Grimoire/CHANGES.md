@@ -4,6 +4,10 @@ Kiln mod (C#, id `grimoire`) that keeps spells and arrows out of the backpack in
 
 It was the spellbook of Better Spells (3.3.0-dev.1 to dev.11, 23 and 24 Nov 2026); that history, with what was found in game, is in `..\Better Spells\CHANGES.md`.
 
+## 1.3.0
+
+- **Nexus upload of 1.2.7** (asked 7 Dec 2026): no code change; the version moved and the mod icon ships. Net for players since the 1.2.5 upload: only the icon (1.2.6's Zero Backpack Slots is hidden again in 1.2.7), so `Changelog.mdbbcode` has the icon line alone. The Nexus page is unchanged.
+
 ## 1.2.7 (not uploaded)
 
 - **Fix: the equipped spell or arrows no longer move from the action bar into the backpack on each switch** (the user's report, 7 Dec 2026). Zero Backpack Slots was on, and it cannot work on any Kiln yet: `Items.Equip` from a storage cell does not select the stack where it lies, the game moves it into the cell the slot's selection names or, with nothing selected, the first free backpack cell (Kiln docs `services/player-storage.md`; in-place selection asked in GitHub issue 186). Every zero-slot pick first unequipped the stack where it lay (the action bar cell the player had put it in) and filed it back, so nothing was selected, and the next one landed in the backpack (kiln.log, Kiln 0.2.0-dev.32.26: `landed outside the storage` on every pick, spells and arrows; already in the 32.20 logs).
