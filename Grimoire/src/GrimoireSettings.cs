@@ -20,7 +20,7 @@ public sealed class GrimoireSettings
     public bool HideOthers { get; set; } = true;
 
     [ConfigKey(ZeroSlotKey)]
-    [Comment("Zero Backpack Slots (Experimental). The equipped spell or arrows stay in the grimoire's storage instead of a backpack slot. Off by default: whether the game casts, uses up, cycles and keeps that choice after a reload is being tested. Only for the player hosting the world (or playing alone). Turning it off brings the old way back at the next switch.")]
+    [Comment("Zero Backpack Slots (Experimental). The equipped spell or arrows stay in the grimoire's storage instead of a backpack slot. Off by default: whether the game casts, uses up, cycles and keeps that choice after a reload is being tested. Only for the player hosting the world (or playing alone). Turning it off brings the old way back at the next switch. Ignored for now: Kiln cannot yet keep an equipped stack in a storage cell.")]
     public bool ZeroSlot { get; set; }
 
     [ConfigKey(SpellSlotsKey)]

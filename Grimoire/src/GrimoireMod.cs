@@ -300,7 +300,13 @@ public sealed class GrimoireMod : Mod
 
     // Zero Backpack Slots (experimental, 1.2.6): only for the host's own player, whose setting it is. Joined players keep the backpack
     // slot (their games don't send this setting).
-    private bool ZeroSlotFor(EntityId player) => (_settings?.Value.ZeroSlot ?? false) && GrimoireNet.IsLocal(player);
+    // Off whatever the setting says since 1.2.7: Kiln can't select a stack in place in a storage cell yet (kiln#186, Kiln docs
+    // services/player-storage.md). Items.Equip from a storage cell moves the stack into the first free backpack cell, so every zero-slot
+    // pick unequipped the spell or arrows from the player's action bar and equipped the next one in the backpack (kiln.log, 7 Dec 2026,
+    // Kiln 0.2.0-dev.32.26: "landed outside the storage" on every pick). Set true once Kiln can select in place.
+    private static readonly bool KilnSelectsInStorage = false;
+
+    private bool ZeroSlotFor(EntityId player) => KilnSelectsInStorage && (_settings?.Value.ZeroSlot ?? false) && GrimoireNet.IsLocal(player);
 
     // A number setting as the file holds it, inside its range (any thread).
     private int Setting(string key, int fallback)
@@ -400,12 +406,15 @@ public sealed class GrimoireMod : Mod
             Change(GrimoireSettings.EnabledKey, enabled);
         }
         ui.Tooltip("Off: the game's own spell and arrow lists. The grimoire keeps what it holds.");
-        bool zeroSlot = _settings?.Value.ZeroSlot ?? false;
-        if (ui.Checkbox("Zero Backpack Slots (Experimental)", ref zeroSlot))
+        if (KilnSelectsInStorage)
         {
-            Change(GrimoireSettings.ZeroSlotKey, zeroSlot);
+            bool zeroSlot = _settings?.Value.ZeroSlot ?? false;
+            if (ui.Checkbox("Zero Backpack Slots (Experimental)", ref zeroSlot))
+            {
+                Change(GrimoireSettings.ZeroSlotKey, zeroSlot);
+            }
+            ui.Tooltip("The equipped spell or arrows stay in the grimoire instead of a backpack slot. Being tested: whether the game casts, uses up and keeps it after a reload. Host or solo only.");
         }
-        ui.Tooltip("The equipped spell or arrows stay in the grimoire instead of a backpack slot. Being tested: whether the game casts, uses up and keeps it after a reload. Host or solo only.");
         BookKind kind = books[Math.Clamp(_shownTab, 0, books.Length - 1)].Kind;
         int slots = Setting(kind.SlotsKey, GrimoireRules.DefaultSlots);
         if (ui.Slider($"{kind.Singular} Slots", ref slots, GrimoireRules.MinSlots, GrimoireRules.MaxSlots))

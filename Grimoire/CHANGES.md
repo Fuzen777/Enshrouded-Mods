@@ -4,6 +4,11 @@ Kiln mod (C#, id `grimoire`) that keeps spells and arrows out of the backpack in
 
 It was the spellbook of Better Spells (3.3.0-dev.1 to dev.11, 23 and 24 Nov 2026); that history, with what was found in game, is in `..\Better Spells\CHANGES.md`.
 
+## 1.2.7 (not uploaded)
+
+- **Fix: the equipped spell or arrows no longer move from the action bar into the backpack on each switch** (the user's report, 7 Dec 2026). Zero Backpack Slots was on, and it cannot work on any Kiln yet: `Items.Equip` from a storage cell does not select the stack where it lies, the game moves it into the cell the slot's selection names or, with nothing selected, the first free backpack cell (Kiln docs `services/player-storage.md`; in-place selection asked in GitHub issue 186). Every zero-slot pick first unequipped the stack where it lay (the action bar cell the player had put it in) and filed it back, so nothing was selected, and the next one landed in the backpack (kiln.log, Kiln 0.2.0-dev.32.26: `landed outside the storage` on every pick, spells and arrows; already in the 32.20 logs).
+- Zero Backpack Slots is now ignored whatever the setting says, and hidden from the F3 window (`KilnSelectsInStorage`, false). Picks use the classic swap again, where the picked stack takes the cell of the one equipped before, so a spell the player puts on the action bar stays there. The code stays for when Kiln can select in place. A stack already in the backpack from the zero-slot switches stays there until the player moves it back once.
+
 ## 1.2.6 (not uploaded, experiment)
 
 - **Zero Backpack Slots (Experimental)**, off by default, in the F3 window under Mod Enabled and on the mod's page (`zeroSlot`). On, the equipped spell or arrows stay in the grimoire's storage: a pick with nothing equipped is `Items.Equip` from the storage cell (the only zero-slot route Kiln's dev named on GitHub issue 139); a pick while one is equipped in the storage swaps the two storage cells; a stack equipped in the backpack (the classic way) is unequipped where it lies and filed back first. Moves and equips only, nothing created or destroyed. Host or solo only: joined players keep the backpack slot (their setting is not sent).
